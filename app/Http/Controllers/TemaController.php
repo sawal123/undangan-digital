@@ -6,6 +6,7 @@ use App\Models\Data;
 use App\Models\KelolaUndangan\FiturUcapan;
 use App\Models\KelolaUndangan\Tamu;
 use App\Models\KelolaUndangan\Ucapan;
+use App\Services\CalendarService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -187,6 +188,8 @@ class TemaController extends Controller
         $video = $data->galery->pluck('video')->filter()->values()->toArray();
         $poto = $data->galery->pluck('poto')->filter()->values()->toArray();
 
+        $calData = app(CalendarService::class)->getEventCalendarData($data);
+
         return [
             'data' => $data,
             'coupleNames' => $data->couple_name,
@@ -200,6 +203,12 @@ class TemaController extends Controller
             'video' => $video,
             'poto' => $poto,
             'kode' => $tamu,
+            'tamuModel' => $ta,
+            'sesi' => $ta?->sesi,
+            'guestQrUrl' => $tamu ? "https://api.qrserver.com/v1/create-qr-code/?size=250x250&format=svg&data=" . urlencode($tamu) : null,
+            'googleCalUrl' => $calData['google_url'],
+            'calendarData' => $calData,
+            'icsDownloadUrl' => route('download.ics', $data->slug),
             'ucapan' => $data->ucapan()->with('tamu')->latest()->get(),
             'acara' => $acara,
             'thumbnailWa' => $thumbnailWa,
@@ -215,6 +224,7 @@ class TemaController extends Controller
             'nama' => 'nullable|string|max:50',
             'ucapan' => 'required|string|max:255',
             'status' => ['required', Rule::in(['hadir', 'tidak_hadir', 'tidak_datang', 'Hadir', 'Tidak Hadir', 'ragu', 'Datang Dong'])],
+            'jumlah_hadir' => 'nullable|integer|min:1|max:20',
             'kode' => 'nullable|string|max:255',
         ], [
             'ucapan.required' => 'Ucapan tidak boleh kosong.',
@@ -283,12 +293,14 @@ class TemaController extends Controller
             }
 
             $guest = $tamu ?: $addTamu;
+            $pax = $va['status'] === 'tidak_hadir' ? 0 : max(1, (int) ($va['jumlah_hadir'] ?? 1));
 
             return Ucapan::create([
                 'data_id' => $data->id,
                 'tamu_id' => $guest->id,
                 'ucapan' => $va['ucapan'],
                 'status' => $va['status'],
+                'jumlah_hadir' => $pax,
             ]);
         });
 
@@ -299,12 +311,35 @@ class TemaController extends Controller
                     'nama' => $tamu ? $tamu->nama : $addTamu->nama,
                     'ucapan' => $doa->ucapan,
                     'status' => $doa->status,
+                    'jumlah_hadir' => $doa->jumlah_hadir,
                     'created_at' => $doa->created_at->diffForHumans(),
                 ],
             ]);
         }
 
         return redirect()->back()->with('message', 'Ucapan doa berhasil dikirim');
+    }
+
+    public function downloadIcs(string $slug, CalendarService $calendarService)
+    {
+        $data = Data::with(['eventType', 'birthdayProfile', 'pria', 'wanita', 'acara'])->where('slug', $slug)->firstOrFail();
+
+        $calData = $calendarService->getEventCalendarData($data);
+        $icsContent = $calendarService->buildIcsContent(
+            $calData['title'],
+            $calData['start'],
+            $calData['end'],
+            $calData['details'],
+            $calData['location'],
+            url('/u/' . $slug)
+        );
+
+        $filename = 'event_' . Str::slug($slug) . '.ics';
+
+        return response($icsContent, 200, [
+            'Content-Type' => 'text/calendar; charset=utf-8',
+            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+        ]);
     }
 
     private function normalizeAttendanceStatus(string $status): string

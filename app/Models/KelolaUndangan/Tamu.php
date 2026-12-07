@@ -9,7 +9,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 class Tamu extends Model
 {
     use HasFactory;
-    protected $fillable =['data_id', 'nama', 'kode', 'nomor', 'slug'];
+    protected $fillable = ['data_id', 'nama', 'kode', 'nomor', 'slug', 'sesi', 'waktu_kehadiran', 'check_in_by'];
+
+    protected $casts = [
+        'waktu_kehadiran' => 'datetime',
+    ];
 
     public function ucapans(){
         return $this->hasOne(Ucapan::class);

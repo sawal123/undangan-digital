@@ -31,6 +31,7 @@ class Tamu extends Component
     // Tamu (Tab 1) Properties
     public string $nama = '';
     public string $whatsapp = '';
+    public string $sesi = '';
     public string $query = '';
     public ?TamuModel $undang = null;
     public ?int $idTamu = null;
@@ -174,6 +175,7 @@ class Tamu extends Component
         $this->idTamu = $tamu->id;
         $this->nama = $tamu->nama;
         $this->whatsapp = $tamu->nomor ?? '';
+        $this->sesi = $tamu->sesi ?? '';
         $this->title = 'Edit Tamu';
         $this->resetValidation();
 
@@ -193,11 +195,13 @@ class Tamu extends Component
         $this->validate([
             'nama' => 'required|string|max:255',
             'whatsapp' => 'nullable|string|max:30',
+            'sesi' => 'nullable|string|max:50',
         ], [
             'nama.required' => 'Nama tamu wajib diisi.',
         ]);
 
         $normalizedPhone = $this->normalizeWhatsAppNumber($this->whatsapp);
+        $sesiVal = trim($this->sesi) ?: null;
 
         $tamu = $this->idTamu ? TamuModel::where('data_id', $this->dataId)->where('id', $this->idTamu)->first() : null;
 
@@ -205,6 +209,7 @@ class Tamu extends Component
             $tamu->update([
                 'nama' => trim($this->nama),
                 'nomor' => $normalizedPhone,
+                'sesi' => $sesiVal,
             ]);
             session()->flash('message', 'Tamu berhasil diperbarui.');
         } else {
@@ -214,6 +219,7 @@ class Tamu extends Component
                 'nama' => trim($this->nama),
                 'kode' => $kode,
                 'nomor' => $normalizedPhone,
+                'sesi' => $sesiVal,
                 'slug' => Str::slug($this->nama),
             ]);
             session()->flash('message', 'Tamu berhasil ditambahkan.');
@@ -227,6 +233,7 @@ class Tamu extends Component
     {
         $this->nama = '';
         $this->whatsapp = '';
+        $this->sesi = '';
         $this->idTamu = null;
         $this->title = 'Add Tamu';
         $this->resetValidation();
@@ -255,10 +262,10 @@ class Tamu extends Component
         return response()->streamDownload(function () {
             $handle = fopen('php://output', 'w');
             fputs($handle, "\xEF\xBB\xBF");
-            fputcsv($handle, ['Nama', 'WhatsApp']);
-            fputcsv($handle, ['Budi Santoso', '081234567890']);
-            fputcsv($handle, ['Siti Aminah', '628987654321']);
-            fputcsv($handle, ['Ahmad Dahlan', '']);
+            fputcsv($handle, ['Nama', 'WhatsApp', 'Sesi']);
+            fputcsv($handle, ['Budi Santoso', '081234567890', 'Sesi 1']);
+            fputcsv($handle, ['Siti Aminah', '628987654321', 'Sesi 2']);
+            fputcsv($handle, ['Ahmad Dahlan', '', 'Keluarga']);
             fclose($handle);
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
@@ -303,6 +310,7 @@ class Tamu extends Component
                 }
 
                 $rawPhone = isset($row[1]) ? trim($row[1]) : '';
+                $sesi = isset($row[2]) ? trim($row[2]) : null;
                 $normalizedPhone = $this->normalizeWhatsAppNumber($rawPhone);
                 $kode = $this->generateGuestCode();
 
@@ -311,6 +319,7 @@ class Tamu extends Component
                     'nama' => $name,
                     'kode' => $kode,
                     'nomor' => $normalizedPhone,
+                    'sesi' => $sesi ?: null,
                     'slug' => Str::slug($name),
                 ]);
 
@@ -349,13 +358,16 @@ class Tamu extends Component
                 $statusRsvp = 'Belum Konfirmasi';
                 $jumlahHadir = '-';
                 if ($tamu->ucapan) {
-                    $statusRsvp = match ($tamu->ucapan->status) {
+                    $rawStatus = strtolower($tamu->ucapan->status ?? '');
+                    $statusRsvp = match ($rawStatus) {
                         'hadir', 'yes' => 'Hadir',
-                        'tidak', 'no' => 'Tidak Hadir',
-                        'ragu', 'maybe' => 'Ragu-ragu',
+                        'tidak', 'tidak_hadir', 'no' => 'Tidak Hadir',
+                        'ragu', 'maybe', 'akan hadir' => 'Ragu-ragu',
                         default => ucfirst($tamu->ucapan->status ?? 'Belum Konfirmasi')
                     };
-                    $jumlahHadir = $tamu->ucapan->jumlah ?? '1';
+                    $jumlahHadir = in_array($rawStatus, ['hadir', 'yes', 'ragu', 'maybe'])
+                        ? (string) ($tamu->ucapan->jumlah_hadir ?: 1)
+                        : '0';
                 }
 
                 $link = url('/u/' . $invitation->slug . '/' . $tamu->kode);
@@ -453,9 +465,10 @@ class Tamu extends Component
 
         // 2. Data RSVP & Kehadiran (Tab 2)
         $totalTamu = TamuModel::where('data_id', $this->dataId)->count();
-        $totalHadir = KelolaUndanganUcapan::where('data_id', $this->dataId)->where('status', 'Hadir')->count();
-        $totalTidakHadir = KelolaUndanganUcapan::where('data_id', $this->dataId)->where('status', 'Tidak Hadir')->count();
-        $totalAkanHadir = KelolaUndanganUcapan::where('data_id', $this->dataId)->where('status', 'Akan Hadir')->count();
+        $totalHadir = KelolaUndanganUcapan::where('data_id', $this->dataId)->whereIn('status', ['Hadir', 'hadir'])->count();
+        $totalPaxHadir = (int) KelolaUndanganUcapan::where('data_id', $this->dataId)->whereIn('status', ['Hadir', 'hadir'])->sum('jumlah_hadir');
+        $totalTidakHadir = KelolaUndanganUcapan::where('data_id', $this->dataId)->whereIn('status', ['Tidak Hadir', 'tidak_hadir', 'tidak'])->count();
+        $totalAkanHadir = KelolaUndanganUcapan::where('data_id', $this->dataId)->whereIn('status', ['Akan Hadir', 'ragu', 'maybe'])->count();
         $totalRespon = KelolaUndanganUcapan::where('data_id', $this->dataId)->count();
         $totalBelumRespon = max(0, $totalTamu - $totalRespon);
 
@@ -496,6 +509,7 @@ class Tamu extends Component
             'ucapanList' => $ucapanList,
             'totalTamu' => $totalTamu,
             'totalHadir' => $totalHadir,
+            'totalPaxHadir' => $totalPaxHadir,
             'totalTidakHadir' => $totalTidakHadir,
             'totalAkanHadir' => $totalAkanHadir,
             'totalRespon' => $totalRespon,

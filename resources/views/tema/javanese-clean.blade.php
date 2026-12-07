@@ -1064,10 +1064,20 @@
                         </div>
                         <div>
                             <label class="block text-xs uppercase tracking-wider text-emas-300 mb-2">Konfirmasi Kehadiran</label>
-                            <select name="status" required class="w-full px-4 py-3 rounded-xl bg-sogan-950/90 border border-emas-400/40 text-krem-100 text-sm focus:outline-none focus:border-emas-300">
+                            <select name="status" id="javanese-clean-status" onchange="const pEl = document.getElementById('javanese-clean-pax'); if(this.value === 'tidak_hadir'){ pEl.classList.add('hidden'); } else { pEl.classList.remove('hidden'); }" required class="w-full px-4 py-3 rounded-xl bg-sogan-950/90 border border-emas-400/40 text-krem-100 text-sm focus:outline-none focus:border-emas-300">
                                 <option value="hadir">Insya Allah Hadir</option>
                                 <option value="tidak_hadir">Mohon Maaf, Berhalangan Hadir</option>
                                 <option value="ragu">Masih Ragu</option>
+                            </select>
+                        </div>
+                        <div id="javanese-clean-pax">
+                            <label class="block text-xs uppercase tracking-wider text-emas-300 mb-2">Jumlah Tamu Hadir</label>
+                            <select name="jumlah_hadir" class="w-full px-4 py-3 rounded-xl bg-sogan-950/90 border border-emas-400/40 text-krem-100 text-sm focus:outline-none focus:border-emas-300">
+                                <option value="1">1 Orang</option>
+                                <option value="2">2 Orang</option>
+                                <option value="3">3 Orang</option>
+                                <option value="4">4 Orang</option>
+                                <option value="5">5+ Orang (Keluarga)</option>
                             </select>
                         </div>
                         <div>

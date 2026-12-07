@@ -767,10 +767,21 @@
 
                         <div>
                             <label class="block text-xs uppercase tracking-wider text-espresso/70 mb-1">Konfirmasi Kehadiran</label>
-                            <select name="status" required class="w-full px-3.5 py-2.5 rounded-xl bg-ivory border border-gold-light text-sm focus:outline-none focus:border-sage-600">
+                            <select name="status" id="celebrate-status-select" onchange="const paxEl = document.getElementById('celebrate-pax-wrapper'); if(this.value === 'tidak_hadir'){ paxEl.classList.add('hidden'); } else { paxEl.classList.remove('hidden'); }" required class="w-full px-3.5 py-2.5 rounded-xl bg-ivory border border-gold-light text-sm focus:outline-none focus:border-sage-600">
                                 <option value="hadir">Ya, Saya Akan Hadir</option>
                                 <option value="tidak_hadir">Maaf, Tidak Bisa Hadir</option>
                                 <option value="ragu">Masih Ragu</option>
+                            </select>
+                        </div>
+
+                        <div id="celebrate-pax-wrapper">
+                            <label class="block text-xs uppercase tracking-wider text-espresso/70 mb-1">Jumlah Tamu Hadir</label>
+                            <select name="jumlah_hadir" class="w-full px-3.5 py-2.5 rounded-xl bg-ivory border border-gold-light text-sm focus:outline-none focus:border-sage-600">
+                                <option value="1">1 Orang</option>
+                                <option value="2">2 Orang</option>
+                                <option value="3">3 Orang</option>
+                                <option value="4">4 Orang</option>
+                                <option value="5">5+ Orang (Keluarga)</option>
                             </select>
                         </div>
 
@@ -813,6 +824,33 @@
                             </div>
                         @endif
                     @endif
+                </section>
+            @endif
+
+            @if ($guestQrUrl)
+                <!-- ========================================== -->
+                <!-- DIGITAL GUEST PASS & QR CHECK-IN           -->
+                <!-- ========================================== -->
+                <section class="py-12 px-6 bg-cream/50 border-t border-gold-light/60 text-center relative">
+                    <div class="reveal max-w-sm mx-auto bg-ivory rounded-3xl p-6 border border-gold-light/80 shadow-md">
+                        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sage-100 text-sage-800 text-[10px] font-bold uppercase tracking-wider mb-3">
+                            <span>✦ DIGITAL VIP PASS ✦</span>
+                        </div>
+                        <h3 class="custom-title-font font-serif text-2xl font-semibold text-espresso">QR Code Kehadiran</h3>
+                        <p class="text-xs text-espresso/70 mt-1">Tunjukkan QR Code ini kepada panitia meja penerima tamu di lokasi acara untuk check-in.</p>
+                        
+                        <div class="p-4 my-5 bg-white rounded-2xl border border-gold-light/50 inline-block shadow-sm">
+                            <img src="{{ $guestQrUrl }}" alt="QR Code Tamu {{ $guestName }}" class="w-44 h-44 mx-auto" loading="lazy">
+                        </div>
+
+                        <div class="text-xs text-espresso/80 space-y-1">
+                            <p class="font-bold text-sm text-espresso">{{ $guestName }}</p>
+                            @if ($sesi)
+                                <p class="text-[11px] font-semibold text-sage-700 bg-sage-50 py-0.5 px-2.5 rounded-full inline-block">{{ $sesi }}</p>
+                            @endif
+                            <p class="text-[10px] font-mono text-espresso/50">Kode: #{{ $kode }}</p>
+                        </div>
+                    </div>
                 </section>
             @endif
 

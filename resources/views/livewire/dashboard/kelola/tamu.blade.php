@@ -154,7 +154,14 @@
                                             </div>
                                             <div>
                                                 <p class="text-sm font-bold text-slate-800 dark:text-white">{{ $item->nama }}</p>
-                                                <p class="text-[11px] font-mono text-slate-400 mt-0.5">Kode: #{{ $item->kode }}</p>
+                                                <div class="flex items-center gap-2 mt-0.5">
+                                                    <span class="text-[11px] font-mono text-slate-400">Kode: #{{ $item->kode }}</span>
+                                                    @if ($item->sesi)
+                                                        <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-800">
+                                                            {{ $item->sesi }}
+                                                        </span>
+                                                    @endif
+                                                </div>
                                             </div>
                                         </div>
                                     </td>
@@ -276,7 +283,10 @@
                     </div>
                     <div>
                         <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Konfirmasi Hadir</p>
-                        <p class="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5">{{ $totalHadir }}</p>
+                        <div class="flex items-baseline gap-1.5 mt-0.5">
+                            <p class="text-2xl font-black text-emerald-600 dark:text-emerald-400">{{ $totalHadir }}</p>
+                            <span class="text-xs font-semibold text-emerald-500">({{ $totalPaxHadir }} Pax)</span>
+                        </div>
                     </div>
                 </div>
 
@@ -353,21 +363,36 @@
                                         <p class="text-[11px] font-mono text-slate-400 mt-0.5">ID: #{{ $item->tamu->kode ?? '-' }}</p>
                                     </td>
                                     <td class="px-6 py-4">
-                                        @if ($item->status == 'Hadir')
-                                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
-                                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                                Hadir
-                                            </span>
-                                        @elseif($item->status == 'Tidak Hadir')
+                                        @php
+                                            $stLower = strtolower($item->status ?? '');
+                                        @endphp
+                                        @if (in_array($stLower, ['hadir', 'yes']))
+                                            <div class="flex items-center gap-2">
+                                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                                    Hadir
+                                                </span>
+                                                <span class="text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
+                                                    {{ $item->jumlah_hadir ?: 1 }} Orang
+                                                </span>
+                                            </div>
+                                        @elseif(in_array($stLower, ['tidak hadir', 'tidak_hadir', 'tidak', 'no']))
                                             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30">
                                                 <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
                                                 Berhalangan
                                             </span>
                                         @else
-                                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30">
-                                                <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
-                                                {{ $item->status ?? 'Konfirmasi' }}
-                                            </span>
+                                            <div class="flex items-center gap-2">
+                                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30">
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
+                                                    {{ ucfirst($item->status ?? 'Konfirmasi') }}
+                                                </span>
+                                                @if($item->jumlah_hadir > 0)
+                                                    <span class="text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
+                                                        {{ $item->jumlah_hadir }} Orang
+                                                    </span>
+                                                @endif
+                                            </div>
                                         @endif
                                     </td>
                                     <td class="px-6 py-4">
@@ -553,6 +578,14 @@
                     class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
                 <span class="text-[11px] text-slate-400 mt-1 block">Digunakan untuk mengirim undangan langsung ke nomor WhatsApp tamu.</span>
                 @error('whatsapp') <span class="text-rose-500 text-xs mt-1 block">{{ $message }}</span> @enderror
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">Sesi Acara (Opsional)</label>
+                <input type="text" wire:model="sesi" placeholder="Contoh: Sesi 1 (10:00 - 12:00) / Keluarga"
+                    class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+                <span class="text-[11px] text-slate-400 mt-1 block">Tamu akan melihat pembagian sesi waktu ini pada undangan dan template pesan WhatsApp.</span>
+                @error('sesi') <span class="text-rose-500 text-xs mt-1 block">{{ $message }}</span> @enderror
             </div>
 
             <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">

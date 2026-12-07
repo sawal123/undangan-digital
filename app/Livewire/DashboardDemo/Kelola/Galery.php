@@ -4,6 +4,7 @@ namespace App\Livewire\DashboardDemo\Kelola;
 
 use App\Livewire\DashboardDemo\Kelola\Concerns\LoadsOwnedInvitation;
 use App\Models\KelolaUndangan\Galery as KelolaUndanganGalery;
+use App\Services\ImageOptimizer;
 use App\Services\YouTubeUrlParser;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -147,23 +148,23 @@ class Galery extends Component
             if (is_array($this->poto)) {
                 $this->validate([
                     'poto' => 'required|array|min:1',
-                    'poto.*' => 'image|mimes:jpg,jpeg,png,webp|max:2048',
+                    'poto.*' => 'image|mimes:jpg,jpeg,png,webp|max:10240',
                 ], [
                     'poto.required' => 'File foto wajib dipilih.',
                     'poto.array' => 'File foto tidak valid.',
                     'poto.min' => 'Silakan pilih minimal 1 foto.',
                     'poto.*.image' => 'Setiap file harus berupa gambar valid.',
                     'poto.*.mimes' => 'Format gambar yang didukung: JPG, JPEG, PNG, WEBP.',
-                    'poto.*.max' => 'Ukuran maksimal setiap foto adalah 2MB.',
+                    'poto.*.max' => 'Ukuran maksimal setiap foto adalah 10MB.',
                 ]);
             } else {
                 $this->validate([
-                    'poto' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
+                    'poto' => 'required|image|mimes:jpg,jpeg,png,webp|max:10240',
                 ], [
                     'poto.required' => 'File foto wajib dipilih.',
                     'poto.image' => 'File harus berupa gambar valid.',
                     'poto.mimes' => 'Format gambar yang didukung: JPG, JPEG, PNG, WEBP.',
-                    'poto.max' => 'Ukuran maksimal foto adalah 2MB.',
+                    'poto.max' => 'Ukuran maksimal foto adalah 10MB.',
                 ]);
             }
         } catch (\Illuminate\Validation\ValidationException $e) {
@@ -173,11 +174,12 @@ class Galery extends Component
         }
 
         $storedPaths = [];
+        $optimizer = app(ImageOptimizer::class);
         try {
-            DB::transaction(function () use ($files, &$count, &$storedPaths) {
+            DB::transaction(function () use ($files, &$count, &$storedPaths, $optimizer) {
                 foreach ($files as $file) {
                     $count++;
-                    $imagePath = $file->store('galery', 'public');
+                    $imagePath = $optimizer->optimizeAndStore($file, 'galery');
                     $storedPaths[] = $imagePath;
 
                     KelolaUndanganGalery::create([

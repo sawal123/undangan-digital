@@ -209,17 +209,42 @@ class TamuRsvpUnifiedTest extends TestCase
         ]);
     }
 
-    public function test_buku_tamu_displays_digital_qr_checkin_coming_soon(): void
+    public function test_buku_tamu_digital_qr_checkin_flow(): void
     {
         [$user, $data] = $this->createUserWithInvitation();
+
+        $tamu = Tamu::create([
+            'data_id' => $data->id,
+            'nama' => 'Budi Santoso',
+            'kode' => 'budi123',
+            'nomor' => '081234567890',
+            'sesi' => 'Sesi 1',
+            'slug' => 'budi-santoso',
+        ]);
 
         $this->actingAs($user);
 
         Livewire::test(BukuTamu::class, ['id' => $data->uid])
             ->assertOk()
-            ->assertSee('Buku Tamu Digital & QR Check-in', false)
-            ->assertSee('Fitur Hari-H • Segera Hadir')
-            ->assertSee('QR Code Check-in')
-            ->assertSee('Layar Sambutan (Welcome Screen)');
+            ->assertSee('Scanner Meja Penerima Tamu')
+            ->assertSee('Budi Santoso')
+            ->call('checkIn', $tamu->id)
+            ->assertSet('alertType', 'success');
+
+        $this->assertNotNull($tamu->fresh()->waktu_kehadiran);
+
+        // Cancel check-in
+        Livewire::test(BukuTamu::class, ['id' => $data->uid])
+            ->call('cancelCheckIn', $tamu->id)
+            ->assertSet('alertType', 'warning');
+
+        $this->assertNull($tamu->fresh()->waktu_kehadiran);
+
+        // Check-in by code
+        Livewire::test(BukuTamu::class, ['id' => $data->uid])
+            ->call('checkInByCode', 'budi123')
+            ->assertSet('alertType', 'success');
+
+        $this->assertNotNull($tamu->fresh()->waktu_kehadiran);
     }
 }

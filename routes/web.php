@@ -50,6 +50,7 @@ Route::post('/check-name', [SetupController::class, 'checkName'])->name('checkNa
 
 // Route::get('/{slug}', [TemaController::class, 'index'])->name('tema');
 
+Route::get('/u/{slug}/calendar.ics', [TemaController::class, 'downloadIcs'])->name('download.ics');
 Route::get('/u/{slug}/{tamu?}', [TemaController::class, 'visit'])->name('visit');
 Route::post('u/savedoa', [TemaController::class, 'saveDoa'])->middleware('throttle:10,1')->name('savedoa');
 
