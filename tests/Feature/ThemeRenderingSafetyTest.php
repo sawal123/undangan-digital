@@ -56,6 +56,9 @@ class ThemeRenderingSafetyTest extends TestCase
             'spiderman' => 'tema.spiderman.ultah-induk',
             'quinceanera' => 'tema.quinceanera',
             'wedding_blue' => 'tema.wedding_blue',
+            'wedding-25d' => 'tema.wedding-25d',
+            'kastil-3d' => 'tema.kastil-3d',
+            'glasshouse-3d' => 'tema.glasshouse-3d',
         ];
     }
 
@@ -72,6 +75,9 @@ class ThemeRenderingSafetyTest extends TestCase
             'logangold' => 'tema.logangold',
             'mahligai' => 'tema.mahligai',
             'wedding_blue' => 'tema.wedding_blue',
+            'wedding-25d' => 'tema.wedding-25d',
+            'kastil-3d' => 'tema.kastil-3d',
+            'glasshouse-3d' => 'tema.glasshouse-3d',
         ];
     }
 
@@ -483,6 +489,9 @@ class ThemeRenderingSafetyTest extends TestCase
             'deepone-pink' => 'tema.deepone-pink',
             'logangold' => 'tema.logangold',
             'mahligai' => 'tema.mahligai',
+            'wedding-25d' => 'tema.wedding-25d',
+            'kastil-3d' => 'tema.kastil-3d',
+            'glasshouse-3d' => 'tema.glasshouse-3d',
         ];
     }
 
