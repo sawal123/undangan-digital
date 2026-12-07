@@ -57,6 +57,10 @@ class Theme extends Model
             return asset('storage/' . $cleanPath);
         }
 
+        if (file_exists(public_path($cleanPath))) {
+            return asset($cleanPath);
+        }
+
         return $defaultUrl;
     }
 }
