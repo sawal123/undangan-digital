@@ -47,7 +47,9 @@
             <!-- Temporary Preview Card -->
             @if ($previewUrl)
                 <div
-                    class="relative bg-white dark:bg-slate-900 p-6 rounded-3xl border-2 border-indigo-500 shadow-xl shadow-indigo-100 dark:shadow-none animate-in fade-in slide-in-from-bottom-4 duration-300">
+                    class="relative bg-white dark:bg-slate-900 p-6 rounded-3xl border-2 border-indigo-500 shadow-xl shadow-indigo-100 dark:shadow-none animate-in fade-in slide-in-from-bottom-4 duration-300"
+                    x-data="{ mediaLoading: false }" @preview-loading.window="mediaLoading = true"
+                    @preview-loaded.window="mediaLoading = false">
                     <div wire:loading wire:target="selectMusic, updatedYoutube"
                         class="absolute inset-0 z-20 bg-white/70 dark:bg-slate-900/70 backdrop-blur-sm rounded-3xl flex items-center justify-center">
                         <div class="flex flex-col items-center gap-3">
@@ -58,6 +60,15 @@
                                 class="text-[10px] font-black text-indigo-500 uppercase tracking-widest animate-pulse">Memuat
                                 Preview</span>
                         </div>
+                    </div>
+                    <div x-show="mediaLoading"
+                        class="absolute inset-0 z-20 bg-white/70 dark:bg-slate-900/70 backdrop-blur-sm rounded-3xl flex flex-col items-center justify-center gap-3">
+                        <div
+                            class="w-12 h-12 border-4 border-indigo-500/20 border-t-indigo-500 rounded-full animate-spin">
+                        </div>
+                        <span
+                            class="text-[10px] font-black text-indigo-500 uppercase tracking-widest animate-pulse">Memuat
+                            Preview</span>
                     </div>
                     <div class="flex items-center justify-between mb-4">
                         <div class="flex items-center gap-2">
@@ -76,20 +87,11 @@
                     </div>
 
                     @if ($previewType === 'youtube')
-                        <div class="aspect-video rounded-2xl overflow-hidden bg-slate-900 mb-6 relative"
-                            wire:key="preview-frame-{{ $previewUrl }}" x-data="{ loading: true }"
-                            x-init="setTimeout(() => loading = false, 5000)">
+                        <div class="aspect-video rounded-2xl overflow-hidden bg-slate-900 mb-6"
+                            wire:key="preview-frame-{{ $previewUrl }}">
                             <iframe src="{{ $previewUrl }}" class="w-full h-full" frameborder="0"
-                                allow="autoplay; encrypted-media" allowfullscreen @load="loading = false"></iframe>
-                            <div x-show="loading"
-                                class="absolute inset-0 bg-slate-900 flex flex-col items-center justify-center gap-3">
-                                <div
-                                    class="w-10 h-10 border-4 border-indigo-500/20 border-t-indigo-500 rounded-full animate-spin">
-                                </div>
-                                <span
-                                    class="text-[10px] font-black text-indigo-400 uppercase tracking-widest animate-pulse">Memuat
-                                    Video</span>
-                            </div>
+                                allow="autoplay; encrypted-media" allowfullscreen
+                                @load="$dispatch('preview-loaded')"></iframe>
                         </div>
                         @if ($selectM)
                             <div
@@ -101,8 +103,7 @@
                         @endif
                     @else
                         <div class="bg-slate-50 dark:bg-slate-800/50 p-6 rounded-2xl mb-6"
-                            wire:key="preview-audio-{{ $previewUrl }}" x-data="{ loading: true }"
-                            x-init="setTimeout(() => loading = false, 5000)">
+                            wire:key="preview-audio-{{ $previewUrl }}">
                             <div class="flex items-center gap-4 mb-4">
                                 <div
                                     class="w-12 h-12 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/20 dark:shadow-none">
@@ -115,21 +116,11 @@
                                     </p>
                                 </div>
                             </div>
-                            <div class="relative">
-                                <audio controls class="w-full h-8" autoplay @loadedmetadata="loading = false"
-                                    @canplay="loading = false">
-                                    <source src="{{ $previewUrl }}" type="audio/mpeg">
-                                </audio>
-                                <div x-show="loading"
-                                    class="absolute inset-0 z-10 bg-slate-50 dark:bg-slate-800 rounded-xl flex items-center justify-center gap-2">
-                                    <div
-                                        class="w-5 h-5 border-2 border-indigo-500/20 border-t-indigo-500 rounded-full animate-spin">
-                                    </div>
-                                    <span
-                                        class="text-[10px] font-black text-indigo-500 uppercase tracking-widest">Memuat
-                                        Audio</span>
-                                </div>
-                            </div>
+                            <audio controls class="w-full h-8" autoplay
+                                @loadedmetadata="$dispatch('preview-loaded')"
+                                @canplay="$dispatch('preview-loaded')">
+                                <source src="{{ $previewUrl }}" type="audio/mpeg">
+                            </audio>
                         </div>
                     @endif
 
@@ -147,11 +138,16 @@
                     </div>
 
                     <button wire:click="save" wire:loading.attr="disabled" wire:target="save"
-                        class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-black rounded-2xl transition-all shadow-md shadow-indigo-500/20 dark:shadow-none flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed">
-                        <i wire:loading.remove wire:target="save" data-lucide="check-circle" class="w-5 h-5"></i>
-                        <i wire:loading wire:target="save" data-lucide="loader-2" class="w-5 h-5 animate-spin"></i>
-                        <span wire:loading.remove wire:target="save">Simpan Pilihan Musik</span>
-                        <span wire:loading.flex wire:target="save" class="hidden">Menyimpan...</span>
+                        class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-black rounded-2xl transition-all shadow-md shadow-indigo-500/20 dark:shadow-none flex items-center justify-center gap-2">
+                        <span wire:loading.remove wire:target="save" class="inline-flex items-center gap-2">
+                            <i data-lucide="check-circle" class="w-5 h-5"></i>
+                            Simpan Pilihan Musik
+                        </span>
+                        <span wire:loading wire:target="save" class="inline-flex items-center gap-2">
+                            <span
+                                class="w-5 h-5 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>
+                            Menyimpan...
+                        </span>
                     </button>
                 </div>
             @endif
@@ -294,14 +290,21 @@
                                         </div>
                                     </div>
                                     <button wire:click="selectMusic({{ $item->id }})"
+                                        x-on:click="$dispatch('preview-loading'); setTimeout(() => $dispatch('preview-loaded'), 5000)"
                                         wire:loading.attr="disabled" wire:target="selectMusic({{ $item->id }})"
-                                        class="shrink-0 w-full sm:w-auto justify-center px-6 py-2.5 {{ $isSelected ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/20 dark:shadow-none' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-indigo-600 hover:text-white border border-slate-200 dark:border-slate-700' }} text-xs font-black rounded-xl transition-all flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed">
-                                        <i wire:loading.remove wire:target="selectMusic({{ $item->id }})"
-                                            data-lucide="{{ $isSelected ? 'check' : 'play-circle' }}"
-                                            class="w-4 h-4"></i>
-                                        <i wire:loading wire:target="selectMusic({{ $item->id }})"
-                                            data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>
-                                        {{ $isSelected ? 'Terpilih' : 'Preview' }}
+                                        class="shrink-0 w-full sm:w-auto justify-center px-6 py-2.5 {{ $isSelected ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/20 dark:shadow-none' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-indigo-600 hover:text-white border border-slate-200 dark:border-slate-700' }} text-xs font-black rounded-xl transition-all flex items-center gap-2">
+                                        <span wire:loading.remove wire:target="selectMusic({{ $item->id }})"
+                                            class="inline-flex items-center gap-2">
+                                            <i data-lucide="{{ $isSelected ? 'check' : 'play-circle' }}"
+                                                class="w-4 h-4"></i>
+                                            {{ $isSelected ? 'Terpilih' : 'Preview' }}
+                                        </span>
+                                        <span wire:loading wire:target="selectMusic({{ $item->id }})"
+                                            class="inline-flex items-center gap-2">
+                                            <span
+                                                class="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>
+                                            Memuat...
+                                        </span>
                                     </button>
                                 </div>
                             @empty
