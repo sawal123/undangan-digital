@@ -172,6 +172,16 @@ class Sound extends Component
             ]);
         }
 
+        if ($this->selectM) {
+            $this->currentMusic = $this->selectM;
+        } else {
+            $this->currentMusic = null;
+        }
+
+        $this->previewUrl = null;
+        $this->previewType = null;
+        $this->selectM = null;
+
         session()->flash('message', 'Musik latar belakang berhasil disimpan.');
     }
 
