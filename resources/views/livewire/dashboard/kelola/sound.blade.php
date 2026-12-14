@@ -47,29 +47,7 @@
             <!-- Temporary Preview Card -->
             @if ($previewUrl)
                 <div
-                    class="relative bg-white dark:bg-slate-900 p-6 rounded-3xl border-2 border-indigo-500 shadow-xl shadow-indigo-100 dark:shadow-none animate-in fade-in slide-in-from-bottom-4 duration-300"
-                    x-data="{ mediaLoading: false }" @preview-loading.window="mediaLoading = true"
-                    @preview-loaded.window="mediaLoading = false">
-                    <div wire:loading wire:target="selectMusic, updatedYoutube"
-                        class="absolute inset-0 z-20 bg-white/70 dark:bg-slate-900/70 backdrop-blur-sm rounded-3xl flex items-center justify-center">
-                        <div class="flex flex-col items-center gap-3">
-                            <div
-                                class="w-10 h-10 border-4 border-indigo-500/20 border-t-indigo-500 rounded-full animate-spin">
-                            </div>
-                            <span
-                                class="text-[10px] font-black text-indigo-500 uppercase tracking-widest animate-pulse">Memuat
-                                Preview</span>
-                        </div>
-                    </div>
-                    <div x-show="mediaLoading"
-                        class="absolute inset-0 z-20 bg-white/70 dark:bg-slate-900/70 backdrop-blur-sm rounded-3xl flex flex-col items-center justify-center gap-3">
-                        <div
-                            class="w-12 h-12 border-4 border-indigo-500/20 border-t-indigo-500 rounded-full animate-spin">
-                        </div>
-                        <span
-                            class="text-[10px] font-black text-indigo-500 uppercase tracking-widest animate-pulse">Memuat
-                            Preview</span>
-                    </div>
+                    class="bg-white dark:bg-slate-900 p-6 rounded-3xl border-2 border-indigo-500 shadow-xl shadow-indigo-100 dark:shadow-none animate-in fade-in slide-in-from-bottom-4 duration-300">
                     <div class="flex items-center justify-between mb-4">
                         <div class="flex items-center gap-2">
                             <span
@@ -90,8 +68,7 @@
                         <div class="aspect-video rounded-2xl overflow-hidden bg-slate-900 mb-6"
                             wire:key="preview-frame-{{ $previewUrl }}">
                             <iframe src="{{ $previewUrl }}" class="w-full h-full" frameborder="0"
-                                allow="autoplay; encrypted-media" allowfullscreen
-                                @load="$dispatch('preview-loaded')"></iframe>
+                                allow="autoplay; encrypted-media" allowfullscreen></iframe>
                         </div>
                         @if ($selectM)
                             <div
@@ -116,9 +93,7 @@
                                     </p>
                                 </div>
                             </div>
-                            <audio controls class="w-full h-8" autoplay
-                                @loadedmetadata="$dispatch('preview-loaded')"
-                                @canplay="$dispatch('preview-loaded')">
+                            <audio controls class="w-full h-8" autoplay>
                                 <source src="{{ $previewUrl }}" type="audio/mpeg">
                             </audio>
                         </div>
@@ -213,7 +188,7 @@
         <!-- Right Column: Options -->
         <div class="lg:col-span-8 relative min-h-[600px] flex flex-col" wire:key="right-column-{{ $tab }}">
             <!-- Loading Overlay -->
-            <div wire:loading wire:target="tab, query, gotoPage, nextPage, previousPage, selectMusic"
+            <div wire:loading wire:target="tab, query, gotoPage, nextPage, previousPage"
                 class="mt-10 absolute inset-0 z-[100] bg-white/60 dark:bg-slate-900/80 backdrop-blur-md rounded-[2.5rem] flex flex-col items-center justify-center animate-in fade-in duration-300">
                 <div class="flex flex-col items-center justify-center gap-6">
                     <div class="relative">
@@ -290,7 +265,6 @@
                                         </div>
                                     </div>
                                     <button wire:click="selectMusic({{ $item->id }})"
-                                        x-on:click="$dispatch('preview-loading'); setTimeout(() => $dispatch('preview-loaded'), 5000)"
                                         wire:loading.attr="disabled" wire:target="selectMusic({{ $item->id }})"
                                         class="shrink-0 w-full sm:w-auto justify-center px-6 py-2.5 {{ $isSelected ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/20 dark:shadow-none' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-indigo-600 hover:text-white border border-slate-200 dark:border-slate-700' }} text-xs font-black rounded-xl transition-all flex items-center gap-2">
                                         <span wire:loading.remove wire:target="selectMusic({{ $item->id }})"
