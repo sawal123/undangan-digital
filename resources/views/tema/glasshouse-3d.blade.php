@@ -1029,24 +1029,15 @@
           </div>
         </div>
 
-        @if (session('message'))
-          <div class="mb-4 px-4 py-2.5 rounded-2xl bg-emeralddeep-200/70 border border-emeralddeep-600/30 text-emeralddeep-900 text-xs font-medium text-center">
-            {{ session('message') }}
-          </div>
-        @endif
-        @if (session('error'))
-          <div class="mb-4 px-4 py-2.5 rounded-2xl bg-rose-50 border border-rose-300 text-rose-700 text-xs font-medium text-center">
-            {{ session('error') }}
-          </div>
-        @endif
-        @if ($errors->any())
-          <div class="mb-4 px-4 py-2.5 rounded-2xl bg-rose-50 border border-rose-300 text-rose-700 text-xs font-medium text-center">
-            {{ $errors->first() }}
-          </div>
-        @endif
+        <div id="rsvpSuccess" role="status" class="mb-4 px-4 py-2.5 rounded-2xl bg-emeralddeep-200/70 border border-emeralddeep-600/30 text-emeralddeep-900 text-xs font-medium text-center {{ session('message') ? '' : 'hidden' }}">
+          {{ session('message') }}
+        </div>
+        <div id="rsvpError" role="alert" class="mb-4 px-4 py-2.5 rounded-2xl bg-rose-50 border border-rose-300 text-rose-700 text-xs font-medium text-center {{ session('error') || $errors->any() ? '' : 'hidden' }}">
+          {{ session('error') ?: ($errors->any() ? $errors->first() : '') }}
+        </div>
 
         @if ($canPublicUcapan || !empty($kode))
-          <form method="POST" action="{{ route('savedoa') }}" class="reveal-3d glass-card rounded-3xl p-5 space-y-3.5 mb-6">
+          <form id="rsvpForm" method="POST" action="{{ route('savedoa') }}" class="reveal-3d glass-card rounded-3xl p-5 space-y-3.5 mb-6">
             @csrf
             <input type="hidden" name="dataId" value="{{ $data->id }}" />
             <input type="hidden" name="kode" value="{{ $kode ?? '' }}" />
@@ -1056,24 +1047,13 @@
               <input id="inputName" name="nama" type="text" required value="{{ old('nama', !empty($kode) ? $guestName : '') }}" placeholder="Masukkan nama Anda" class="w-full rounded-xl bg-alabaster border border-champagne-400/40 px-3.5 py-2.5 text-sm text-emeralddeep-950 focus:outline-none focus:ring-2 focus:ring-champagne-500/50" />
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label for="inputStatus" class="block text-xs font-medium text-emeralddeep-900/80 mb-1">Kehadiran</label>
-                <select id="inputStatus" name="status" class="w-full rounded-xl bg-alabaster border border-champagne-400/40 px-3.5 py-2.5 text-sm text-emeralddeep-950 focus:outline-none focus:ring-2 focus:ring-champagne-500/50">
-                  <option value="hadir">Hadir</option>
-                  <option value="ragu">Masih Ragu</option>
-                  <option value="tidak_hadir">Berhalangan</option>
-                </select>
-              </div>
-              <div>
-                <label for="inputCount" class="block text-xs font-medium text-emeralddeep-900/80 mb-1">Jumlah Tamu</label>
-                <select id="inputCount" name="jumlah_hadir" class="w-full rounded-xl bg-alabaster border border-champagne-400/40 px-3.5 py-2.5 text-sm text-emeralddeep-950 focus:outline-none focus:ring-2 focus:ring-champagne-500/50">
-                  <option value="1">1 Orang</option>
-                  <option value="2">2 Orang</option>
-                  <option value="3">3 Orang</option>
-                  <option value="4">4 Orang</option>
-                </select>
-              </div>
+            <div>
+              <label for="inputStatus" class="block text-xs font-medium text-emeralddeep-900/80 mb-1">Kehadiran</label>
+              <select id="inputStatus" name="status" class="w-full rounded-xl bg-alabaster border border-champagne-400/40 px-3.5 py-2.5 text-sm text-emeralddeep-950 focus:outline-none focus:ring-2 focus:ring-champagne-500/50">
+                <option value="hadir">Hadir</option>
+                <option value="ragu">Masih Ragu</option>
+                <option value="tidak_hadir">Berhalangan</option>
+              </select>
             </div>
 
             <div>
@@ -1227,6 +1207,83 @@
           if (text) navigator.clipboard?.writeText(text).then(() => showToast(label + ' berhasil disalin'));
         });
       });
+
+      const rsvpForm = document.getElementById('rsvpForm');
+      const rsvpSuccess = document.getElementById('rsvpSuccess');
+      const rsvpError = document.getElementById('rsvpError');
+      if (rsvpForm) {
+        rsvpForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const btn = rsvpForm.querySelector('button[type="submit"]');
+          const btnLabel = btn ? btn.querySelector('span') : null;
+          if (btn) btn.disabled = true;
+          if (btnLabel) btnLabel.textContent = 'Mengirim...';
+          rsvpSuccess?.classList.add('hidden');
+          rsvpError?.classList.add('hidden');
+          try {
+            const res = await fetch(rsvpForm.action, {
+              method: 'POST',
+              headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+              body: new FormData(rsvpForm)
+            });
+            const contentType = res.headers.get('content-type') || '';
+            const data = contentType.includes('application/json') ? await res.json() : null;
+            if (res.ok && data && data.message) {
+              rsvpForm.reset();
+              if (rsvpSuccess) {
+                rsvpSuccess.textContent = data.message;
+                rsvpSuccess.classList.remove('hidden');
+                rsvpSuccess.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }
+              const list = document.getElementById('wishesList');
+              if (list && data.doa) {
+                const st = String(data.doa.status || '').toLowerCase();
+                const stLabel = st === 'hadir' ? 'Hadir' : (st === 'ragu' ? 'Ragu' : 'Berhalangan');
+                const empty = list.querySelector('.text-center');
+                if (empty) empty.remove();
+                const card = document.createElement('div');
+                card.className = 'glass-card rounded-2xl p-4 space-y-1';
+                const head = document.createElement('div');
+                head.className = 'flex items-center justify-between gap-2';
+                const name = document.createElement('span');
+                name.className = 'font-semibold text-sm text-emeralddeep-950 truncate';
+                name.textContent = data.doa.nama || 'Tamu Undangan';
+                const badge = document.createElement('span');
+                badge.className = 'shrink-0 px-2 py-0.5 rounded-full bg-emeralddeep-200 text-emeralddeep-900 text-[10px] font-semibold';
+                badge.textContent = stLabel;
+                head.append(name, badge);
+                const msg = document.createElement('p');
+                msg.className = 'text-xs text-emeralddeep-800/80';
+                msg.textContent = data.doa.ucapan || '';
+                const time = document.createElement('p');
+                time.className = 'text-[10px] text-emeralddeep-800/45';
+                time.textContent = data.doa.created_at || '';
+                card.append(head, msg, time);
+                list.prepend(card);
+              }
+            } else {
+              let msg = 'Terjadi kesalahan, silakan coba lagi.';
+              if (data) {
+                const firstErr = data.errors ? (Object.values(data.errors)[0] || [])[0] : null;
+                msg = firstErr || data.message || msg;
+              }
+              if (rsvpError) {
+                rsvpError.textContent = msg;
+                rsvpError.classList.remove('hidden');
+                rsvpError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }
+            }
+          } catch (err) {
+            if (rsvpError) {
+              rsvpError.textContent = 'Terjadi kesalahan jaringan, silakan coba lagi.';
+              rsvpError.classList.remove('hidden');
+            }
+          } finally {
+            if (btn) btn.disabled = false;
+            if (btnLabel) btnLabel.textContent = 'Kirim Ucapan';
+          }
+        });
+      }
 
       const motionState = { targetX: 0, targetY: 0, currX: 0, currY: 0, pointerX: 0, pointerY: 0, lastPointerTime: 0 };
       const rootStyle = document.documentElement.style;

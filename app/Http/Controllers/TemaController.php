@@ -258,6 +258,13 @@ class TemaController extends Controller
             return $this->saveDoaError($request, 'Anda Tidak Masuk Dalam Daftar Tamu Yang Diundang.', 403);
         } elseif (! $tamu && $isPublicActive) {
             if (empty($va['nama'])) {
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'message' => 'Nama tidak boleh kosong.',
+                        'errors' => ['nama' => ['Nama tidak boleh kosong.']],
+                    ], 422);
+                }
+
                 return redirect()->back()->withErrors([
                     'nama' => 'Nama tidak boleh kosong.',
                 ])->withInput();
