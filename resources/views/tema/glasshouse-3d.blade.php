@@ -22,7 +22,9 @@
 
     $coverBgImage = $storageUrl($data->coverUndangan?->cover_satu)
         ?? asset('tema/glasshouse-3d/images/bg-conservatory.jpg');
-    $heroCoupleImage = $storageUrl($data->coverUndangan?->cover_dua)
+    $thumbnailImage = ($thumbnailWa ?? null)?->thumbnail ?? $data->thumbnailWas?->thumbnail;
+    $heroCoupleImage = $storageUrl($thumbnailImage)
+        ?? $storageUrl($data->coverUndangan?->cover_dua)
         ?? $storageUrl($data->coverUndangan?->cover_satu)
         ?? asset('tema/glasshouse-3d/images/couple-hero.jpg');
     $priaImage = $storageUrl($pria?->image) ?? asset('tema/glasshouse-3d/images/groom.jpg');
@@ -38,8 +40,26 @@
             $eventDate = null;
         }
     }
+    $eventTime = $primaryEvent?->jam_start ?: '08:00';
     $eventDateText = $eventDate ? $eventDate->translatedFormat('l, d F Y') : 'Segera Diumumkan';
     $coverDateText = $eventDate ? $eventDate->translatedFormat('d • F • Y') : ($data->setting?->acara ?? 'Save The Date');
+
+    // Ikuti variable visit $calendarData (CalendarService) agar countdown konsisten
+    // dengan tombol Google Calendar dan file .ICS.
+    $countdownIso = now()->addDays(30)->format('Y-m-d\TH:i:sP');
+    if (!empty($calendarData['start'] ?? null)) {
+        try {
+            $countdownIso = Carbon::parse($calendarData['start'])->format('Y-m-d\TH:i:sP');
+        } catch (\Throwable $e) {
+            $countdownIso = now()->addDays(30)->format('Y-m-d\TH:i:sP');
+        }
+    } elseif ($eventDate) {
+        try {
+            $countdownIso = Carbon::parse($primaryEvent->date . ' ' . $eventTime)->format('Y-m-d\TH:i:sP');
+        } catch (\Throwable $e) {
+            $countdownIso = $eventDate->format('Y-m-d\TH:i:sP');
+        }
+    }
 
     $guestName = $tamu ?? 'Tamu Undangan';
     $pageTitle = ($data->setting?->acara ?? 'The Wedding') . ' ' . $coupleNames;
@@ -405,9 +425,22 @@
       animation: uiFadeZoomIn 1.6s cubic-bezier(0.22, 1, 0.36, 1) 2.9s forwards;
     }
 
+    .hero-zoom-card {
+      opacity: 0;
+      transform: perspective(900px) translate3d(0, 36px, -40px) scale(0.88);
+      will-change: transform, opacity;
+    }
+    .stage-opened .hero-zoom-card {
+      animation: uiCardZoomIn 1.6s cubic-bezier(0.22, 1, 0.36, 1) 3.1s forwards;
+    }
+
     @keyframes uiFadeZoomIn {
       0% { opacity: 0; transform: translate3d(0, -20px, 0) scale(0.88); }
       100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+    @keyframes uiCardZoomIn {
+      0% { opacity: 0; transform: perspective(900px) translate3d(0, 36px, -40px) scale(0.88); }
+      100% { opacity: 1; transform: perspective(900px) translate3d(0, 0, 0) scale(1); }
     }
 
     .gate-overlay {
@@ -487,7 +520,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .camera-dolly, .plane-bg > img, .plane-arch > img, .glasshouse-frame, .plane-fg-bottom > img, .plane-fg-top > img, .cloud-layer, .hero-zoom-title, .reveal-3d {
+      .camera-dolly, .plane-bg > img, .plane-arch > img, .glasshouse-frame, .plane-fg-bottom > img, .plane-fg-top > img, .cloud-layer, .hero-zoom-title, .hero-zoom-card, .reveal-3d {
         animation: none !important;
         transition: none !important;
         opacity: 1 !important;
@@ -623,6 +656,48 @@
         <h2 class="font-script italic text-[50px] leading-tight text-emeralddeep-950 drop-shadow-[0_2px_12px_rgba(249,247,242,0.96)]">
           {{ $coupleNames }}
         </h2>
+        <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-alabaster/85 backdrop-blur-sm border border-champagne-400/55 text-xs font-serif tracking-[0.2em] text-emeralddeep-900 uppercase shadow-sm">
+          <span>{{ $eventDateText }}</span>
+        </div>
+      </div>
+
+      <div class="relative z-20 px-5 pb-24 mt-auto hero-zoom-card">
+        <div class="glass-card rounded-2xl p-4 text-center">
+          <p class="text-[10px] uppercase tracking-[0.24em] text-emeralddeep-600 mb-2.5 font-medium">Menuju Hari Bahagia</p>
+          <div class="grid grid-cols-4 gap-2" id="countdownGrid" data-countdown="{{ $countdownIso }}">
+            <div class="bg-linen/90 rounded-xl py-2 border border-champagne-400/35">
+              <div id="cdDays" class="font-serif text-2xl font-bold text-emeralddeep-900 leading-none">00</div>
+              <div class="text-[10px] text-emeralddeep-800/70 mt-1">Hari</div>
+            </div>
+            <div class="bg-linen/90 rounded-xl py-2 border border-champagne-400/35">
+              <div id="cdHours" class="font-serif text-2xl font-bold text-emeralddeep-900 leading-none">00</div>
+              <div class="text-[10px] text-emeralddeep-800/70 mt-1">Jam</div>
+            </div>
+            <div class="bg-linen/90 rounded-xl py-2 border border-champagne-400/35">
+              <div id="cdMins" class="font-serif text-2xl font-bold text-emeralddeep-900 leading-none">00</div>
+              <div class="text-[10px] text-emeralddeep-800/70 mt-1">Menit</div>
+            </div>
+            <div class="bg-linen/90 rounded-xl py-2 border border-champagne-400/35">
+              <div id="cdSecs" class="font-serif text-2xl font-bold text-emeralddeep-900 leading-none">00</div>
+              <div class="text-[10px] text-emeralddeep-800/70 mt-1">Detik</div>
+            </div>
+          </div>
+
+          <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
+            @if (!empty($googleCalUrl))
+              <a href="{{ $googleCalUrl }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emeralddeep-800 text-white text-xs font-medium hover:bg-emeralddeep-900 active:scale-95 transition">
+                <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
+                <span>Simpan ke Kalender</span>
+              </a>
+            @endif
+            @if (!empty($icsDownloadUrl))
+              <a href="{{ $icsDownloadUrl }}" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-full border border-champagne-500/40 bg-alabaster/80 text-emeralddeep-900 text-xs font-medium hover:bg-linen transition">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>.ICS</span>
+              </a>
+            @endif
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1257,6 +1332,25 @@
           });
         }, 540);
       });
+
+      const countdownGrid = document.getElementById('countdownGrid');
+      const cdDays = document.getElementById('cdDays');
+      const cdHours = document.getElementById('cdHours');
+      const cdMins = document.getElementById('cdMins');
+      const cdSecs = document.getElementById('cdSecs');
+      if (countdownGrid && cdDays && cdHours && cdMins && cdSecs) {
+        const target = new Date(countdownGrid.getAttribute('data-countdown')).getTime();
+        function updateCd() {
+          if (Number.isNaN(target)) return;
+          const diff = Math.max(0, target - Date.now());
+          cdDays.textContent = String(Math.floor(diff / 86400000)).padStart(2, '0');
+          cdHours.textContent = String(Math.floor((diff / 3600000) % 24)).padStart(2, '0');
+          cdMins.textContent = String(Math.floor((diff / 60000) % 60)).padStart(2, '0');
+          cdSecs.textContent = String(Math.floor((diff / 1000) % 60)).padStart(2, '0');
+        }
+        updateCd();
+        setInterval(updateCd, 1000);
+      }
 
       const rev = new IntersectionObserver((entries) => {
         entries.forEach((e) => { if (e.isIntersecting) e.target.classList.add('is-visible'); });
