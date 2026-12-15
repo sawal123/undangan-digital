@@ -690,12 +690,6 @@
                 <span>Simpan ke Kalender</span>
               </a>
             @endif
-            @if (!empty($icsDownloadUrl))
-              <a href="{{ $icsDownloadUrl }}" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-full border border-champagne-500/40 bg-alabaster/80 text-emeralddeep-900 text-xs font-medium hover:bg-linen transition">
-                <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                <span>.ICS</span>
-              </a>
-            @endif
           </div>
         </div>
       </div>
