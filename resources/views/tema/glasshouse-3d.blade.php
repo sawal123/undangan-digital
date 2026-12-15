@@ -1029,6 +1029,22 @@
           </div>
         </div>
 
+        @if (session('message'))
+          <div class="mb-4 px-4 py-2.5 rounded-2xl bg-emeralddeep-200/70 border border-emeralddeep-600/30 text-emeralddeep-900 text-xs font-medium text-center">
+            {{ session('message') }}
+          </div>
+        @endif
+        @if (session('error'))
+          <div class="mb-4 px-4 py-2.5 rounded-2xl bg-rose-50 border border-rose-300 text-rose-700 text-xs font-medium text-center">
+            {{ session('error') }}
+          </div>
+        @endif
+        @if ($errors->any())
+          <div class="mb-4 px-4 py-2.5 rounded-2xl bg-rose-50 border border-rose-300 text-rose-700 text-xs font-medium text-center">
+            {{ $errors->first() }}
+          </div>
+        @endif
+
         @if ($canPublicUcapan || !empty($kode))
           <form method="POST" action="{{ route('savedoa') }}" class="reveal-3d glass-card rounded-3xl p-5 space-y-3.5 mb-6">
             @csrf

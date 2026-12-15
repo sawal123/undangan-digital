@@ -245,7 +245,7 @@ class TemaController extends Controller
             return $this->saveDoaError($request, 'Fitur ucapan tidak tersedia.', 403);
         }
 
-        $isPublicActive = $fitur?->publicIsActive ?? false;
+        $isPublicActive = $fitur?->publicIsActive ?? true;
 
         // Cek tamu dengan scope spesifik ke data_id undangan agar aman
         $tamu = Tamu::where('data_id', $data->id)
