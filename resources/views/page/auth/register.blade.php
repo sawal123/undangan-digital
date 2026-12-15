@@ -7,7 +7,7 @@
 
             <!-- Left Showcase Panel -->
             <aside
-                class="lg:col-span-6 relative rounded-lg overflow-hidden min-h-[320px] lg:min-h-[640px] flex flex-col justify-between p-gutter-xl bg-pastel-sky">
+                class="hidden lg:flex lg:col-span-6 relative rounded-lg overflow-hidden min-h-[320px] lg:min-h-[640px] flex-col justify-between p-gutter-xl bg-pastel-sky">
                 <img src="{{ asset('assets/auth/wedding.webp') }}" alt="Ilustrasi pernikahan pastel Wayae Nikah"
                     class="absolute inset-0 w-full h-full object-cover">
                 <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-b from-pastel-sky/85 via-transparent to-pastel-sky/95"></div>
