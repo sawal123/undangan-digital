@@ -1,72 +1,202 @@
-@extends('layouts.auth')
+@extends('layouts.auth-modern')
 
 @section('content')
-    <section class="bg-home bg-circle-gradiant d-flex align-items-center">
-        <div class="bg-overlay bg-overlay-white"></div>
-        <div class="container">
-            <div class="row">
-                <div class="col-12">
-                    <div class="card form-signin p-4 rounded shadow">
-                        <a href="/"><img src="{{ asset('logo/logo.svg') }}" width="80"
-                                class="avatar avatar-small mb-4 d-block mx-auto" alt=""></a>
-                        <h5 class="mb-3 text-center">Please sign in</h5>
-                        @if (session('error'))
-                            <div class="alert alert-danger">
-                                {{ session('error') }}
+    <main class="min-h-screen w-full flex items-center justify-center p-gutter-md sm:p-page-margin">
+        <section
+            class="w-full max-w-[980px] rounded-xl bg-light-surface-container-lowest/75 border border-light-surface-container-lowest p-gutter-sm shadow-[0_24px_60px_-15px_rgba(40,98,147,0.18)] grid grid-cols-1 lg:grid-cols-12 gap-gutter-sm items-stretch">
+
+            <!-- Left Showcase Panel -->
+            <aside
+                class="lg:col-span-6 relative rounded-lg overflow-hidden min-h-[320px] lg:min-h-[600px] flex flex-col justify-between p-gutter-xl bg-pastel-sky">
+                <img src="{{ asset('assets/auth/kastil.webp') }}" alt="Ilustrasi kastil pastel biru Wayae Nikah"
+                    class="absolute inset-0 w-full h-full object-cover">
+                <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-b from-pastel-sky/85 via-transparent to-pastel-sky/95"></div>
+
+                <div class="relative z-10 flex items-center justify-between">
+                    <span
+                        class="font-headline text-display-lg-mobile md:text-display-lg text-light-on-primary-container tracking-tight">
+                        Wayae Nikah
+                    </span>
+                </div>
+
+                <div class="relative z-10 flex flex-col gap-gutter-xs pt-section">
+                    <h2 class="font-title text-headline-md text-light-on-primary-container text-balance">
+                        Undangan Digital Lebih Berkesan
+                    </h2>
+                    <p class="font-body text-body-md text-light-on-surface-variant text-pretty max-w-prose">
+                        Bagikan kabar bahagia dengan desain elegan, konfirmasi kehadiran otomatis, dan tautan khusus
+                        untuk setiap tamu undangan.
+                    </p>
+                </div>
+            </aside>
+
+            <!-- Right Form & Trust Column -->
+            <div class="lg:col-span-6 flex flex-col gap-gutter-sm">
+                <!-- COMPONENT: card-elevated -->
+                <article
+                    class="flex-1 rounded-lg bg-light-surface-container-lowest p-gutter-lg sm:p-gutter-xl flex flex-col justify-center">
+                    <header class="flex flex-col items-start gap-gutter-sm mb-gutter-lg">
+                        <div
+                            class="w-11 h-11 rounded-md bg-pastel-sky border border-pastel-mist flex items-center justify-center shadow-sm">
+                            <svg class="w-6 h-6" viewBox="0 0 40 36" fill="none" xmlns="http://www.w3.org/2000/svg"
+                                aria-label="Wayae Nikah">
+                                <defs>
+                                    <linearGradient id="wayaeGoldSplitLogin" x1="4" y1="4" x2="36" y2="32"
+                                        gradientUnits="userSpaceOnUse">
+                                        <stop offset="0%" stop-color="#D7A24B"></stop>
+                                        <stop offset="55%" stop-color="#C5923D"></stop>
+                                        <stop offset="100%" stop-color="#9C6E1B"></stop>
+                                    </linearGradient>
+                                </defs>
+                                <path d="M5 7L13.2 29L20 13.5L26.8 29L35 7" stroke="url(#wayaeGoldSplitLogin)"
+                                    stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"></path>
+                                <circle cx="20" cy="6.5" r="2.2" fill="#C5923D"></circle>
+                            </svg>
+                        </div>
+                        <div class="flex flex-col gap-gutter-xs">
+                            <h1
+                                class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface text-balance">
+                                Please sign in
+                            </h1>
+                            <p class="font-body text-body-md text-light-on-surface-variant text-pretty">
+                                Masuk untuk mengelola undangan digital Anda
+                            </p>
+                        </div>
+                    </header>
+
+                    @if (session('error'))
+                        <div role="alert"
+                            class="mb-gutter-md w-full rounded-md bg-light-error-container/60 border border-light-error/20 px-gutter-md py-2.5 font-body text-body-md text-light-on-error-container">
+                            {{ session('error') }}
+                        </div>
+                    @endif
+                    @error('captcha')
+                        <div role="alert"
+                            class="mb-gutter-md w-full rounded-md bg-light-error-container/60 border border-light-error/20 px-gutter-md py-2.5 font-body text-body-md text-light-on-error-container">
+                            {{ $message }}
+                        </div>
+                    @enderror
+
+                    <form action="{{ route('login.auth') }}" method="POST" class="flex flex-col gap-gutter-md">
+                        @csrf
+
+                        <!-- COMPONENT: input-field-icon -->
+                        <label class="flex flex-col gap-gutter-xs w-full">
+                            <span class="font-label text-label-md text-light-on-surface">Email address</span>
+                            <div class="relative flex items-center">
+                                <span
+                                    class="material-symbols-outlined text-title-md text-light-on-surface-variant absolute left-4 pointer-events-none"
+                                    aria-hidden="true">mail</span>
+                                <input type="email" name="email" value="{{ old('email') }}"
+                                    placeholder="nama@email.com" inputmode="email" autocomplete="email" required
+                                    class="w-full rounded-full border border-light-outline-variant/80 bg-light-surface-container-low/70 pl-11 pr-gutter-md py-3 font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant/70 focus:bg-light-surface-container-lowest focus:border-pastel-blue focus:ring-2 focus:ring-pastel-mist focus:outline-none transition-colors duration-state-change ease-state-change">
                             </div>
-                        @endif
-                        <form action="{{ route('login.auth') }}" method="POST">
-                            @csrf
+                            @error('email')
+                                <span class="font-body text-body-sm text-light-error px-2">{{ $message }}</span>
+                            @enderror
+                        </label>
 
-
-                            <div class="form-floating mb-2">
-                                <input type="email" class="form-control" name="email" id="floatingInput"
-                                    placeholder="name@example.com">
-                                <label for="floatingInput">Email address</label>
-                            </div>
-
-
-                            <!-- Input Password dengan Heroicon -->
-                            <div class="input-group mb-3">
-                                <div class="form-floating">
-                                    <input type="password" class="form-control" name="password" id="password"
-                                        placeholder="Password">
-                                    <label for="password">Password</label>
-                                </div>
-                                <button class="btn btn-outline-secondary" type="button" id="togglePassword">
-                                    <!-- Heroicons Eye Open -->
-                                    <svg id="eyeIcon" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" width="24"
-                                        height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path id="eyeOpen" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" />
-                                    </svg>
+                        <!-- COMPONENT: input-field-password -->
+                        <div class="flex flex-col gap-gutter-xs w-full">
+                            <label for="login-password"
+                                class="font-label text-label-md text-light-on-surface">Password</label>
+                            <div class="relative flex items-center">
+                                <span
+                                    class="material-symbols-outlined text-title-md text-light-on-surface-variant absolute left-4 pointer-events-none"
+                                    aria-hidden="true">lock</span>
+                                <input id="login-password" type="password" name="password"
+                                    autocomplete="current-password" required
+                                    class="w-full rounded-full border border-light-outline-variant/80 bg-light-surface-container-low/70 pl-11 pr-12 py-3 font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant/70 focus:bg-light-surface-container-lowest focus:border-pastel-blue focus:ring-2 focus:ring-pastel-mist focus:outline-none transition-colors duration-state-change ease-state-change">
+                                <button type="button" data-toggle-password="login-password"
+                                    aria-label="Toggle password visibility"
+                                    class="absolute right-2.5 inline-flex items-center justify-center p-gutter-sm rounded-full text-light-on-surface-variant hover:text-light-on-surface hover:bg-pastel-sky focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pastel-blue transition-colors duration-state-change ease-state-change cursor-pointer">
+                                    <span class="material-symbols-outlined text-title-lg"
+                                        aria-hidden="true">visibility_off</span>
                                 </button>
                             </div>
+                            @error('password')
+                                <span class="font-body text-body-sm text-light-error px-2">{{ $message }}</span>
+                            @enderror
+                        </div>
 
-                            <button class="btn btn-primary w-100" type="submit">Sign in</button>
+                        <div class="flex items-center justify-between gap-gutter-sm px-1">
+                            <label class="inline-flex items-center gap-gutter-sm cursor-pointer">
+                                <input type="checkbox" name="remember" value="1"
+                                    class="rounded-sm border-light-outline-variant text-light-primary focus:ring-pastel-blue">
+                                <span class="font-body text-body-sm text-light-on-surface-variant">Remember me</span>
+                            </label>
+                            <a href="{{ route('forgot.password') }}"
+                                class="font-label text-label-sm text-light-primary hover:underline">Forgot
+                                Password?</a>
+                        </div>
 
-                            <div class="mt-3">
-                                <p class="text-center text-muted mb-3">atau</p>
-                                <a href="{{ route('auth.google') }}" class="btn btn-outline-secondary w-100"
-                                    style="border: 1px solid #e0e0e0;">
-                                    <i class="fab fa-google me-2"></i> Login dengan Google
-                                </a>
-                            </div>
+                        @if (config('security.turnstile.enabled') && config('security.turnstile.site_key'))
+                            <div class="cf-turnstile" data-sitekey="{{ config('security.turnstile.site_key') }}"></div>
+                            <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+                        @endif
 
-                            <div class="col-12 text-center mt-3">
-                                <p class="mb-0 mt-3"><small class="text-dark me-2">Don't have an account ?</small> <a
-                                        href="{{ route('register.index') }}" wire:navigate class="text-dark fw-bold">Sign
-                                        Up</a>
-                                </p>
-                            </div><!--end col-->
+                        <!-- COMPONENT: button-primary -->
+                        <button type="submit"
+                            class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg shadow-sm hover:bg-light-on-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pastel-blue focus-visible:ring-offset-2 active:scale-[0.99] transition-colors duration-state-change ease-state-change cursor-pointer">
+                            <span>Sign in</span>
+                        </button>
+                    </form>
 
-                            <p class="mb-0 text-muted mt-3 text-center">©
-                                2025 Wayae Nikah.
-                            </p>
-                        </form>
+                    <div class="flex items-center gap-gutter-md my-gutter-md" role="separator" aria-label="atau">
+                        <div class="h-px flex-1 bg-light-outline-variant/60"></div>
+                        <span class="font-body text-body-sm text-light-on-surface-variant">atau</span>
+                        <div class="h-px flex-1 bg-light-outline-variant/60"></div>
                     </div>
-                </div>
+
+                    <!-- COMPONENT: button-secondary -->
+                    <a href="{{ route('auth.google') }}"
+                        class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded-full bg-light-surface-container-low/50 border border-light-outline-variant/80 text-light-on-surface font-label text-label-lg hover:bg-pastel-sky/60 hover:border-pastel-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pastel-blue transition-colors duration-state-change ease-state-change cursor-pointer">
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                            <path fill="#4285F4"
+                                d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z">
+                            </path>
+                            <path fill="#34A853"
+                                d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.25 0-6-2.19-6.98-5.14H1.01v3.14C3.05 21.22 7.24 24 12 24Z">
+                            </path>
+                            <path fill="#FBBC05"
+                                d="M5.02 14.03A7.2 7.2 0 0 1 4.64 12c0-.7.13-1.38.38-2.03V6.83H1.01A11.99 11.99 0 0 0 0 12c0 1.94.46 3.77 1.01 5.17l4.01-3.14Z">
+                            </path>
+                            <path fill="#EA4335"
+                                d="M12 4.75c1.79 0 3.4.62 4.67 1.82l3.5-3.5C18.07 1.19 15.3 0 12 0 7.24 0 3.05 2.78 1.01 6.83l4.01 3.14c.98-2.95 3.73-5.22 6.98-5.22Z">
+                            </path>
+                        </svg>
+                        <span>Login dengan Google</span>
+                    </a>
+
+                    <p class="font-body text-body-md text-light-on-surface-variant text-center mt-gutter-lg">
+                        Don't have an account ?
+                        <a href="{{ route('register.index') }}"
+                            class="font-label text-label-lg text-light-primary hover:underline ml-1">Sign Up</a>
+                    </p>
+                </article>
+
+                <!-- Bottom Trust Strip -->
+                <footer
+                    class="rounded-lg bg-light-surface-container-lowest px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md">
+                    <div class="flex items-center gap-gutter-md">
+                        <div class="flex -space-x-2.5 shrink-0">
+                            @foreach (['S', 'R', 'A'] as $initial)
+                                <span
+                                    class="w-9 h-9 rounded-full bg-pastel-sky text-light-on-primary-container ring-2 ring-light-surface-container-lowest inline-flex items-center justify-center font-label text-label-sm">{{ $initial }}</span>
+                            @endforeach
+                        </div>
+                        <div class="flex flex-col">
+                            <span class="font-title text-title-md text-light-on-surface tabular-nums">10.000+
+                                Pasangan</span>
+                            <span class="font-body text-body-sm text-light-on-surface-variant">di seluruh
+                                Indonesia</span>
+                        </div>
+                    </div>
+                    <span class="font-body text-body-sm text-light-on-surface-variant shrink-0">© 2025 Wayae
+                        Nikah.</span>
+                </footer>
             </div>
-        </div> <!--end container-->
-    </section><!--end section-->
+
+        </section>
+    </main>
 @endsection
