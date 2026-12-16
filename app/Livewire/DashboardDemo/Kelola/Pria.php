@@ -56,20 +56,13 @@ class Pria extends Component
             'newImage.image' => 'File harus berupa gambar.',
         ]);
 
-        $pria = KelolaUndanganPria::where('data_id', $this->dataId)->first();
-
-        $uploadedPath = null;
+        $uploadedPath = $this->newImage ? $this->newImage->store('pria', 'public') : null;
         $oldFileToDelete = null;
 
-        if ($this->newImage) {
-            $uploadedPath = $this->newImage->store('pria', 'public');
-            if ($pria && $pria->image) {
-                $oldFileToDelete = $pria->image;
-            }
-        }
-
         try {
-            DB::transaction(function () use ($pria, $uploadedPath) {
+            DB::transaction(function () use ($uploadedPath, &$oldFileToDelete) {
+                $pria = KelolaUndanganPria::where('data_id', $this->dataId)->lockForUpdate()->first();
+
                 $payload = [
                     'nama_lengkap' => trim($this->nama),
                     'nama_panggilan' => trim($this->panggilan),
@@ -77,6 +70,9 @@ class Pria extends Component
                 ];
 
                 if ($uploadedPath) {
+                    if ($pria && $pria->image) {
+                        $oldFileToDelete = $pria->image;
+                    }
                     $payload['image'] = $uploadedPath;
                 }
 
@@ -101,10 +97,11 @@ class Pria extends Component
             $this->resetValidation();
             session()->flash('message', 'Data mempelai pria berhasil disimpan.');
         } catch (\Throwable $e) {
+            report($e);
             if ($uploadedPath) {
                 Storage::disk('public')->delete($uploadedPath);
             }
-            session()->flash('error', 'Gagal menyimpan data mempelai pria: ' . $e->getMessage());
+            session()->flash('error', 'Gagal menyimpan data mempelai pria. Silakan coba lagi.');
         }
     }
 

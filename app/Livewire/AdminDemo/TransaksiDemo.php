@@ -17,6 +17,8 @@ class TransaksiDemo extends Component
 
     public string $search = '';
 
+    public string $userSearch = '';
+
     public ?string $statusTrans = null;
 
     public ?string $typeTrans = null;
@@ -68,9 +70,20 @@ class TransaksiDemo extends Component
             ? Data::where('user_id', $this->createUserId)->latest('id')->first(['id', 'title'])
             : null;
 
+        $users = User::query()
+            ->when(!empty(trim($this->userSearch)), function ($query) {
+                $term = '%' . trim($this->userSearch) . '%';
+                $query->where(function ($sub) use ($term) {
+                    $sub->where('name', 'like', $term)->orWhere('email', 'like', $term);
+                });
+            })
+            ->orderBy('name')
+            ->limit(50)
+            ->get(['id', 'name', 'email']);
+
         return view('livewire.admin-demo.transaksi-demo', [
             'transactions' => $transactions,
-            'users' => User::orderBy('name')->get(['id', 'name', 'email']),
+            'users' => $users,
             'selectedData' => $selectedData,
             'paymentMethods' => PaySetting::where('isActive', true)->orderBy('bank')->get(['id', 'bank', 'category']),
         ])->layout('components.layouts.admin-new');
@@ -153,8 +166,8 @@ class TransaksiDemo extends Component
         }
 
         $this->validate([
-            'statusTrans' => ['required', 'string'],
-            'typeTrans' => ['required', 'string'],
+            'statusTrans' => ['required', 'string', 'in:SUCCESS,SETTLEMENT,PENDING,CANCEL,FAILED,EXPIRED,CHALLENGE'],
+            'typeTrans' => ['required', 'string', 'max:255'],
         ]);
 
         DB::transaction(function () {
@@ -182,8 +195,8 @@ class TransaksiDemo extends Component
             if ($dataId) {
                 $hasOtherSuccess = Transaction::where('data_id', $dataId)
                     ->where('id', '!=', $id)
-                    ->get()
-                    ->contains(fn ($t) => Transaction::isSuccessfulStatus($t->payment_status));
+                    ->successful()
+                    ->exists();
 
                 Data::where('id', $dataId)->update(['isActive' => $hasOtherSuccess ? 1 : 0]);
             }
@@ -208,8 +221,13 @@ class TransaksiDemo extends Component
     {
         $data = Data::find($transaction->data_id);
         if ($data) {
-            $isSuccess = Transaction::isSuccessfulStatus($transaction->payment_status);
-            $data->isActive = $isSuccess ? 1 : 0;
+            // Status aktivasi ditentukan oleh adanya transaksi sukses apa pun
+            // untuk undangan ini, bukan hanya transaksi yang baru diubah.
+            $hasSuccess = Transaction::where('data_id', $data->id)
+                ->successful()
+                ->exists();
+
+            $data->isActive = $hasSuccess ? 1 : 0;
             $data->save();
         }
     }

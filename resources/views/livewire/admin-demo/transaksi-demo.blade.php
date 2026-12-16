@@ -106,6 +106,7 @@
         <form wire:submit="create" class="space-y-4">
             <div class="w-full">
                 <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5 uppercase tracking-wider">User</label>
+                <input type="text" wire:model.live.debounce.300ms="userSearch" placeholder="Cari nama atau email user..." class="w-full mb-2 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
                 <select wire:model.live="createUserId" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-800 dark:text-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
                     <option value="">Pilih user</option>
                     @foreach ($users as $user)

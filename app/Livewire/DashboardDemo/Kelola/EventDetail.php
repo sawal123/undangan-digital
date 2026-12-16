@@ -80,10 +80,6 @@ class EventDetail extends Component
         $detail = EventDetailModel::where('data_id', $this->dataId)->first();
         $imagePath = is_object($this->image) ? $this->image->store('event-detail', 'public') : null;
 
-        if ($detail && $imagePath && $detail->image && Storage::disk('public')->exists($detail->image)) {
-            Storage::disk('public')->delete($detail->image);
-        }
-
         $data = [
             'data_id' => $this->dataId,
             'headline' => $this->headline,
@@ -97,10 +93,24 @@ class EventDetail extends Component
             $data['image'] = $imagePath;
         }
 
-        EventDetailModel::updateOrCreate(
-            ['data_id' => $this->dataId],
-            $data
-        );
+        try {
+            EventDetailModel::updateOrCreate(
+                ['data_id' => $this->dataId],
+                $data
+            );
+        } catch (\Throwable $e) {
+            report($e);
+            if ($imagePath) {
+                Storage::disk('public')->delete($imagePath);
+            }
+            session()->flash('error', 'Gagal menyimpan detail event. Silakan coba lagi.');
+
+            return;
+        }
+
+        if ($detail && $imagePath && $detail->image && Storage::disk('public')->exists($detail->image)) {
+            Storage::disk('public')->delete($detail->image);
+        }
 
         session()->flash('message', 'Detail event berhasil disimpan.');
         $this->loadDetail();

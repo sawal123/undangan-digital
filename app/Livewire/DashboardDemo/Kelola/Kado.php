@@ -11,12 +11,14 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithFileUploads;
+use Livewire\WithPagination;
 use Illuminate\Contracts\View\View;
 
 class Kado extends Component
 {
     use LoadsOwnedInvitation;
     use WithFileUploads;
+    use WithPagination;
 
     #[Locked]
     public int $dataId;
@@ -132,10 +134,11 @@ class Kado extends Component
             $this->inputReset();
             $this->dispatch('close-modal', name: 'kado-modal');
         } catch (\Throwable $e) {
+            report($e);
             if ($imagePath) {
                 Storage::disk('public')->delete($imagePath);
             }
-            session()->flash('error', 'Gagal menyimpan data kado: ' . $e->getMessage());
+            session()->flash('error', 'Gagal menyimpan data kado. Silakan coba lagi.');
         }
     }
 
@@ -143,7 +146,10 @@ class Kado extends Component
     {
         $this->authorizeInvitationState();
 
-        $kadoList = KelolaUndanganKado::where('data_id', $this->dataId)->latest('id')->get();
+        $kadoList = KelolaUndanganKado::where('data_id', $this->dataId)
+            ->with('giftPay')
+            ->latest('id')
+            ->paginate(12);
         $giftPayList = GiftPay::orderBy('nama_pay')->get();
         $fitur = FiturKado::where('data_id', $this->dataId)->first();
 

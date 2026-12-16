@@ -101,7 +101,7 @@
             <div>
                 <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5 uppercase tracking-wider">Pilih Foto <span class="text-rose-500">*</span></label>
                 <input wire:model="poto" type="file" multiple accept="image/png,image/jpeg,image/jpg,image/webp" class="w-full text-sm text-slate-500 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 dark:file:bg-indigo-900/30 dark:file:text-indigo-400 border border-slate-200 dark:border-slate-700 rounded-xl p-1 bg-white dark:bg-slate-800">
-                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Bisa pilih lebih dari 1 foto sekaligus. Format: JPG, JPEG, PNG, WEBP (Maks 2MB per foto).</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Bisa pilih lebih dari 1 foto sekaligus. Format: JPG, JPEG, PNG, WEBP (Maks 10MB per foto).</p>
                 @error('poto') <span class="text-xs text-rose-500 block mt-1">{{ $message }}</span> @enderror
                 @error('poto.*') <span class="text-xs text-rose-500 block mt-1">{{ $message }}</span> @enderror
             </div>

@@ -99,6 +99,12 @@
         @endforelse
     </div>
 
+    @if ($kisahCInta->hasPages())
+        <div class="mt-4">
+            {{ $kisahCInta->links('components.ui.pagination') }}
+        </div>
+    @endif
+
     <!-- Modal Add/Edit Kisah -->
     <x-ui.modal name="kisah-modal" :title="$idKisah ? 'Edit Kisah' : 'Tambah Kisah'" icon="heart">
         <form wire:submit="save" class="space-y-4">

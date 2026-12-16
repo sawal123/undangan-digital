@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Admin\Harga;
 use App\Models\Admin\PaySetting;
 use App\Models\Admin\Promo;
+use App\Models\Transaction;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
@@ -40,11 +41,20 @@ class PaymentCalculator
                 throw ValidationException::withMessages(['code' => 'Minimum transaksi promo belum terpenuhi.']);
             }
 
-            if (Schema::hasColumn('promos', 'usage_limit') && $promo->usage_limit !== null && (int) $promo->usage_limit <= 0) {
-                throw ValidationException::withMessages(['code' => 'Batas pemakaian promo sudah habis.']);
+            if (Schema::hasColumn('promos', 'usage_limit') && $promo->usage_limit !== null) {
+                $usedCount = Transaction::query()
+                    ->successful()
+                    ->where('kode', $promo->kode)
+                    ->count();
+
+                if ($usedCount >= (int) $promo->usage_limit) {
+                    throw ValidationException::withMessages(['code' => 'Batas pemakaian promo sudah habis.']);
+                }
             }
 
-            $discountAmount = min((int) $promo->promo, $basePrice);
+            $discountAmount = in_array($promo->type, ['persen', 'percentage'], true)
+                ? (int) round($basePrice * min(100, max(0, (int) $promo->promo)) / 100)
+                : min((int) $promo->promo, $basePrice);
         }
 
         $subtotal = max(0, $basePrice - $discountAmount);

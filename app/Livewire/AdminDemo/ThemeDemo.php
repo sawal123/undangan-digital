@@ -3,6 +3,7 @@
 namespace App\Livewire\AdminDemo;
 
 use App\Models\Category;
+use App\Models\Data;
 use App\Models\EventType;
 use App\Models\Theme;
 use Illuminate\Support\Facades\DB;
@@ -34,14 +35,32 @@ class ThemeDemo extends Component
 
     public bool $isEdit = false;
 
+    public bool $showDeleted = false;
+
     public function updatedSearch(): void
     {
         $this->resetPage();
     }
 
+    public function toggleShowDeleted(): void
+    {
+        $this->showDeleted = ! $this->showDeleted;
+        $this->resetPage();
+    }
+
+    public function restore(int $id): void
+    {
+        $theme = Theme::withTrashed()->findOrFail($id);
+        $theme->restore();
+
+        session()->flash('message', 'Tema berhasil dipulihkan.');
+    }
+
     public function render()
     {
-        $themes = Theme::with(['category', 'eventType'])
+        $themes = Theme::withTrashed()
+            ->with(['category', 'eventType'])
+            ->when($this->showDeleted, fn ($query) => $query->onlyTrashed())
             ->when(!empty(trim($this->search)), function ($query) {
                 $searchTerm = '%' . trim($this->search) . '%';
                 $query->where(function ($sub) use ($searchTerm) {
@@ -150,10 +169,11 @@ class ThemeDemo extends Component
             $this->resetInput();
             $this->dispatch('close-modal', name: 'theme-modal');
         } catch (\Throwable $e) {
+            report($e);
             if ($newFile) {
                 Storage::disk('public')->delete($newFile);
             }
-            session()->flash('error', 'Gagal membuat tema: ' . $e->getMessage());
+            session()->flash('error', 'Gagal membuat tema. Silakan coba lagi.');
         }
     }
 
@@ -214,16 +234,23 @@ class ThemeDemo extends Component
             $this->resetInput();
             $this->dispatch('close-modal', name: 'theme-modal');
         } catch (\Throwable $e) {
+            report($e);
             if ($newFile) {
                 Storage::disk('public')->delete($newFile);
             }
-            session()->flash('error', 'Gagal memperbarui tema: ' . $e->getMessage());
+            session()->flash('error', 'Gagal memperbarui tema. Silakan coba lagi.');
         }
     }
 
     public function delete(int $id): void
     {
         $theme = Theme::findOrFail($id);
+
+        if (Data::where('theme_id', $theme->id)->exists()) {
+            session()->flash('error', 'Tema tidak dapat dihapus karena masih digunakan oleh undangan pengguna.');
+            return;
+        }
+
         $oldFile = $theme->thumbnail;
 
         $theme->delete();

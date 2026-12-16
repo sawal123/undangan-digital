@@ -11,6 +11,10 @@ class Sound extends Model
     use HasFactory;
     protected $fillable = ['data_id', 'sound', 'start', 'isActive'];
 
+    protected $casts = [
+        'isActive' => 'boolean',
+    ];
+
     public function data(){
         return $this->belongsTo(Data::class);
     }

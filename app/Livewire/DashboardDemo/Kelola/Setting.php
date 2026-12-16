@@ -261,7 +261,9 @@ Atas kehadiran & doa restu dari saudara, kami ucapkan terimakasih.',
 
         if ($thumbnail) {
             // Hapus file dari storage
-            Storage::delete('public/'.$thumbnail->thumbnail);
+            if ($thumbnail->thumbnail) {
+                Storage::disk('public')->delete($thumbnail->thumbnail);
+            }
             $thumbnail->delete();
 
             // Set feedback ke user
@@ -288,7 +290,7 @@ Atas kehadiran & doa restu dari saudara, kami ucapkan terimakasih.',
         if ($data) {
             // Hapus file lama jika ada
             if ($data->thumbnail) {
-                Storage::delete('public/'.$data->thumbnail);
+                Storage::disk('public')->delete($data->thumbnail);
             }
             // Perbarui data thumbnail
             $data->update(['thumbnail' => $imagePath]);

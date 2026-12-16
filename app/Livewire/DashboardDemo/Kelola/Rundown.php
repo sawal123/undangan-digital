@@ -7,12 +7,15 @@ use App\Models\KelolaUndangan\Acara as KelolaUndanganAcara;
 use App\Models\KelolaUndangan\Rundown as RundownModel;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 class Rundown extends Component
 {
     use LoadsOwnedInvitation;
+    use WithPagination;
 
     #[Locked]
     public int $dataId;
@@ -38,6 +41,11 @@ class Rundown extends Component
     public bool $is_active = true;
 
     public string $filterAcara = 'all';
+
+    public function updatedFilterAcara(): void
+    {
+        $this->resetPage();
+    }
 
     protected array $rules = [
         'nama_kegiatan' => 'required|string|max:255',
@@ -96,7 +104,13 @@ class Rundown extends Component
     public function save(): void
     {
         $this->authorizeInvitationState();
-        $this->validate();
+        $this->validate(array_merge($this->rules, [
+            'acara_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('acaras', 'id')->where(fn ($query) => $query->where('data_id', $this->dataId)),
+            ],
+        ]), $this->messages);
 
         $waktuSelesaiValue = ($this->sampai_selesai || empty(trim($this->waktu_selesai)))
             ? 'Selesai'
@@ -231,15 +245,17 @@ class Rundown extends Component
 
         $rundowns = RundownModel::where('data_id', $this->dataId)
             ->with(['acara'])
-            ->when($this->filterAcara !== 'all', function ($query) {
+            ->when($this->filterAcara !== 'all', function ($query) use ($acaras) {
                 if ($this->filterAcara === 'general') {
                     $query->whereNull('acara_id');
-                } else {
+                } elseif ($acaras->pluck('id')->contains((int) $this->filterAcara)) {
                     $query->where('acara_id', (int) $this->filterAcara);
+                } else {
+                    $query->whereRaw('1 = 0');
                 }
             })
             ->orderBy('sort', 'asc')
-            ->get();
+            ->paginate(30);
 
         return view('livewire.dashboard.kelola.rundown', [
             'acaras' => $acaras,

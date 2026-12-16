@@ -105,6 +105,7 @@ class CetakDemo extends Component
             'nama' => 'required|string|max:255',
             'jenis_id' => 'required|exists:jenis_udangans,id',
             'stok' => 'required|numeric|min:0',
+            'terjual' => 'nullable|numeric|min:0',
             'harga' => 'required|numeric|min:0',
             'harga_modal' => 'nullable|numeric|min:0',
             'ukuran_opp' => 'nullable|string|max:50',
@@ -143,10 +144,11 @@ class CetakDemo extends Component
             $this->resetForm();
             $this->dispatch('close-modal', name: 'cetak-modal');
         } catch (\Throwable $e) {
+            report($e);
             foreach ($thumbnailPaths as $path) {
                 Storage::disk('public')->delete($path);
             }
-            session()->flash('error', 'Gagal membuat undangan cetak: ' . $e->getMessage());
+            session()->flash('error', 'Gagal membuat undangan cetak. Silakan coba lagi.');
         }
     }
 
@@ -180,6 +182,7 @@ class CetakDemo extends Component
             'nama' => 'required|string|max:255',
             'jenis_id' => 'required|exists:jenis_udangans,id',
             'stok' => 'required|numeric|min:0',
+            'terjual' => 'nullable|numeric|min:0',
             'harga' => 'required|numeric|min:0',
             'harga_modal' => 'nullable|numeric|min:0',
             'ukuran_opp' => 'nullable|string|max:50',
@@ -222,10 +225,11 @@ class CetakDemo extends Component
             $this->resetForm();
             $this->dispatch('close-modal', name: 'cetak-modal');
         } catch (\Throwable $e) {
+            report($e);
             foreach ($newUploadedPaths as $path) {
                 Storage::disk('public')->delete($path);
             }
-            session()->flash('error', 'Gagal memperbarui undangan cetak: ' . $e->getMessage());
+            session()->flash('error', 'Gagal memperbarui undangan cetak. Silakan coba lagi.');
         }
     }
 
@@ -248,7 +252,14 @@ class CetakDemo extends Component
     public function createCategory(): void
     {
         $this->validate(['jenisUndangan' => 'required|string|max:255']);
-        JenisUdangan::create(['jenis' => trim($this->jenisUndangan)]);
+
+        $jenis = trim($this->jenisUndangan);
+        if (JenisUdangan::whereRaw('LOWER(jenis) = ?', [mb_strtolower($jenis)])->exists()) {
+            $this->addError('jenisUndangan', 'Kategori jenis undangan sudah ada.');
+            return;
+        }
+
+        JenisUdangan::create(['jenis' => $jenis]);
         $this->jenisUndangan = '';
         session()->flash('message', 'Kategori berhasil ditambahkan.');
     }

@@ -24,6 +24,7 @@ class Index extends Component
     public function render()
     {
         $this->data = $this->ownedInvitationById($this->dataId, ['eventType']);
+        $this->data->loadCount('tamu');
 
         $commonModules = [
             ['nama' => 'Acara', 'icon' => 'calendar', 'url' => 'acara', 'desc' => 'Kelola jadwal & lokasi'],

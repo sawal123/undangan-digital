@@ -11,6 +11,10 @@ class FiturKado extends Model
     use HasFactory;
     protected $fillable =['data_id','isActive'];
 
+    protected $casts = [
+        'isActive' => 'boolean',
+    ];
+
     public function data(){
         return $this->belongsTo(Data::class);
     }

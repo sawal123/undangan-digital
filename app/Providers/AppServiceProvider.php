@@ -30,5 +30,17 @@ class AppServiceProvider extends ServiceProvider
         // Livewire Component Aliases
         Livewire::component('dashboard-demo.kelola.pay.pay', \App\Livewire\DashboardDemo\Kelola\Pay\Pay::class);
         Livewire::component('dashboard.kelola.pay.pay', \App\Livewire\DashboardDemo\Kelola\Pay\Pay::class);
+
+        // Middleware proteksi route harus dijalankan ulang pada request Livewire
+        // (POST /livewire/update) agar role, status suspend, dan akses admin
+        // tidak bisa dilewati dari halaman yang sudah terbuka.
+        Livewire::addPersistentMiddleware([
+            \App\Http\Middleware\EnsureAccountIsNotSuspended::class,
+            \App\Http\Middleware\EnsureSetupComplete::class,
+            \App\Http\Middleware\LogAdminAccessDenied::class,
+            \Spatie\Permission\Middleware\RoleMiddleware::class,
+            \Spatie\Permission\Middleware\PermissionMiddleware::class,
+            \Spatie\Permission\Middleware\RoleOrPermissionMiddleware::class,
+        ]);
     }
 }

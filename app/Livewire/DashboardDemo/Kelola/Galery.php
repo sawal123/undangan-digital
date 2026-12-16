@@ -176,7 +176,12 @@ class Galery extends Component
         $storedPaths = [];
         $optimizer = app(ImageOptimizer::class);
         try {
-            DB::transaction(function () use ($files, &$count, &$storedPaths, $optimizer) {
+            DB::transaction(function () use ($files, &$storedPaths, $optimizer) {
+                $count = KelolaUndanganGalery::where('data_id', $this->dataId)->lockForUpdate()->count();
+                if ($count + count($files) > 10) {
+                    throw new \RuntimeException('Galeri Anda telah mencapai batas maksimal (10 item).');
+                }
+
                 foreach ($files as $file) {
                     $count++;
                     $imagePath = $optimizer->optimizeAndStore($file, 'galery');
@@ -193,10 +198,11 @@ class Galery extends Component
             $totalUploaded = count($storedPaths);
             session()->flash('message', "{$totalUploaded} foto galeri berhasil tersimpan.");
         } catch (\Throwable $e) {
+            report($e);
             foreach ($storedPaths as $path) {
                 Storage::disk('public')->delete($path);
             }
-            session()->flash('error', 'Gagal menyimpan foto galeri: ' . $e->getMessage());
+            session()->flash('error', $e instanceof \RuntimeException ? $e->getMessage() : 'Gagal menyimpan foto galeri. Silakan coba lagi.');
         }
 
         $this->dispatch('close-modal', name: 'photo-modal');
@@ -228,13 +234,25 @@ class Galery extends Component
             return;
         }
 
-        DB::transaction(function () use ($count) {
-            KelolaUndanganGalery::create([
-                'data_id' => $this->dataId,
-                'sort' => $count + 1,
-                'video' => $this->url,
-            ]);
-        });
+        try {
+            DB::transaction(function () {
+                $count = KelolaUndanganGalery::where('data_id', $this->dataId)->lockForUpdate()->count();
+                if ($count >= 10) {
+                    throw new \RuntimeException('Galeri Anda telah mencapai batas maksimal (10 item).');
+                }
+
+                KelolaUndanganGalery::create([
+                    'data_id' => $this->dataId,
+                    'sort' => $count + 1,
+                    'video' => $this->url,
+                ]);
+            });
+        } catch (\Throwable $e) {
+            report($e);
+            session()->flash('error', $e instanceof \RuntimeException ? $e->getMessage() : 'Gagal menyimpan video galeri. Silakan coba lagi.');
+            $this->dispatch('close-modal', name: 'video-modal');
+            return;
+        }
 
         session()->flash('message', 'Video galeri berhasil tersimpan.');
         $this->dispatch('close-modal', name: 'video-modal');

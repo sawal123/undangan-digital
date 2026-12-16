@@ -262,12 +262,13 @@ class SystemSettingDemo extends Component
 
             session()->flash('message', 'Pengaturan sistem berhasil diperbarui.');
         } catch (\Throwable $e) {
+            report($e);
             // Delete new files on failure
             foreach ($newFilesToDeleteOnFailure as $newFile) {
                 Storage::disk('public')->delete($newFile);
             }
 
-            session()->flash('error', 'Gagal menyimpan pengaturan: ' . $e->getMessage());
+            session()->flash('error', 'Gagal menyimpan pengaturan. Silakan coba lagi.');
         }
     }
 
@@ -282,9 +283,9 @@ class SystemSettingDemo extends Component
 
         $oldPath = $setting->{$field};
         if ($oldPath) {
-            Storage::disk('public')->delete($oldPath);
             $setting->update([$field => null]);
             Cache::forget('system_settings.main');
+            Storage::disk('public')->delete($oldPath);
             $this->mount();
             session()->flash('message', 'Gambar berhasil dihapus.');
         }

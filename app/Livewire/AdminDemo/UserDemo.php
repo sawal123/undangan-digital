@@ -3,6 +3,8 @@
 namespace App\Livewire\AdminDemo;
 
 use App\Models\AuthActivityLog;
+use App\Models\Data;
+use App\Models\Transaction;
 use App\Models\User;
 use App\Services\AuthActivityLogger;
 use Illuminate\Support\Facades\Auth;
@@ -128,12 +130,16 @@ class UserDemo extends Component
         if ($this->isEdit) {
             $user = User::findOrFail($this->user_id);
 
-            // Protection: Prevent demoting the last Owner
+            // Protection: Prevent demoting the last active Owner / changing own role
             $currentRole = $user->getRoleNames()->first();
+            if ((int) $user->id === (int) Auth::id() && $currentRole !== $this->role) {
+                session()->flash('error', 'Anda tidak dapat mengubah role akun Anda sendiri.');
+                return;
+            }
             if ($currentRole === 'Owner' && $this->role !== 'Owner') {
-                $ownerCount = User::role('Owner')->count();
+                $ownerCount = User::role('Owner')->whereNull('suspended_at')->count();
                 if ($ownerCount <= 1) {
-                    session()->flash('error', 'Tidak dapat mengubah role Owner terakhir di sistem.');
+                    session()->flash('error', 'Tidak dapat mengubah role Owner aktif terakhir di sistem.');
                     return;
                 }
             }
@@ -210,6 +216,15 @@ class UserDemo extends Component
                 session()->flash('error', 'Tidak dapat menghapus Owner terakhir di sistem.');
                 return;
             }
+        }
+
+        // Data undangan & transaksi ikut terhapus (FK cascade) — cegah kehilangan riwayat.
+        if (
+            Data::where('user_id', $user->id)->exists()
+            || Transaction::where('user_id', $user->id)->exists()
+        ) {
+            session()->flash('error', 'Pengguna tidak dapat dihapus karena masih memiliki undangan atau riwayat transaksi. Gunakan penangguhan akun.');
+            return;
         }
 
         app(AuthActivityLogger::class)->log(
@@ -327,7 +342,8 @@ class UserDemo extends Component
                 session()->flash('message', 'Email pengguna sudah terverifikasi.');
             }
         } catch (\Throwable $e) {
-            session()->flash('error', 'Gagal mengirim email verifikasi: ' . $e->getMessage());
+            report($e);
+            session()->flash('error', 'Gagal mengirim email verifikasi. Silakan coba lagi.');
         }
     }
 
@@ -336,7 +352,12 @@ class UserDemo extends Component
         $user = User::findOrFail($id);
 
         try {
-            Password::sendResetLink(['email' => $user->email]);
+            $status = Password::sendResetLink(['email' => $user->email]);
+
+            if ($status !== Password::RESET_LINK_SENT) {
+                session()->flash('error', 'Gagal mengirim link reset password.');
+                return;
+            }
 
             app(AuthActivityLogger::class)->log(
                 AuthActivityLog::EVENT_PASSWORD_RESET_REQUESTED,
@@ -347,7 +368,8 @@ class UserDemo extends Component
 
             session()->flash('message', 'Link reset password berhasil dikirim ke ' . $user->email);
         } catch (\Throwable $e) {
-            session()->flash('error', 'Gagal mengirim link reset password: ' . $e->getMessage());
+            report($e);
+            session()->flash('error', 'Gagal mengirim link reset password. Silakan coba lagi.');
         }
     }
 }

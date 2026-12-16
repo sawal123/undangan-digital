@@ -10,12 +10,14 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithFileUploads;
+use Livewire\WithPagination;
 use Illuminate\Contracts\View\View;
 
 class Kisah extends Component
 {
     use LoadsOwnedInvitation;
     use WithFileUploads;
+    use WithPagination;
 
     public string $title = 'Tambah Kisah';
 
@@ -143,10 +145,11 @@ class Kisah extends Component
             unset($this->poto[$id]);
             session()->flash('message', 'Gambar kisah cinta berhasil disimpan.');
         } catch (\Throwable $e) {
+            report($e);
             if ($imagePath) {
                 Storage::disk('public')->delete($imagePath);
             }
-            session()->flash('error', 'Gagal menyimpan gambar: ' . $e->getMessage());
+            session()->flash('error', 'Gagal menyimpan gambar. Silakan coba lagi.');
         }
     }
 
@@ -208,10 +211,11 @@ class Kisah extends Component
             $this->resetField();
             $this->dispatch('close-modal', name: 'kisah-modal');
         } catch (\Throwable $e) {
+            report($e);
             if ($uploadedPath) {
                 Storage::disk('public')->delete($uploadedPath);
             }
-            session()->flash('error', 'Gagal menyimpan kisah cinta: ' . $e->getMessage());
+            session()->flash('error', 'Gagal menyimpan kisah cinta. Silakan coba lagi.');
         }
     }
 
@@ -222,7 +226,7 @@ class Kisah extends Component
         $kisahCinta = KisahCinta::with('image')
             ->where('data_id', $this->dataId)
             ->latest('id')
-            ->get();
+            ->paginate(10);
 
         return view('livewire.dashboard.kelola.kisah', [
             'kisahCInta' => $kisahCinta,

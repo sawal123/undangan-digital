@@ -31,7 +31,14 @@
                 <div class="space-y-2 mb-6 flex-1 text-sm text-slate-600 dark:text-slate-400">
                     <div class="flex items-center gap-2">
                         <i data-lucide="calendar" class="w-4 h-4 text-indigo-500"></i>
-                        <span>{{ \Carbon\Carbon::parse($item->date)->translatedFormat('d F Y') }}</span>
+                        @php
+                            try {
+                                $tanggalAcara = \Carbon\Carbon::parse($item->date)->translatedFormat('d F Y');
+                            } catch (\Throwable $e) {
+                                $tanggalAcara = $item->date;
+                            }
+                        @endphp
+                        <span>{{ $tanggalAcara }}</span>
                     </div>
                     
                     @php
@@ -71,6 +78,12 @@
             </div>
         @endforelse
     </div>
+
+    @if ($dataAcara->hasPages())
+        <div>
+            {{ $dataAcara->links('components.ui.pagination') }}
+        </div>
+    @endif
 
     <!-- Modal Add/Edit Acara -->
     <x-ui.modal name="acara-modal" :title="$selectedAcaraId ? 'Edit Acara' : 'Tambah Acara'" icon="calendar">

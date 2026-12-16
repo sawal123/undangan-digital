@@ -7,10 +7,12 @@ use App\Models\KelolaUndangan\Acara as KelolaUndanganAcara;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 class Acara extends Component
 {
     use LoadsOwnedInvitation;
+    use WithPagination;
 
     #[Locked]
     public int $dataId;
@@ -43,8 +45,8 @@ class Acara extends Component
         'acara' => 'required|string|max:255',
         'vanue' => 'required|string|max:255',
         'alamat' => 'required|string|max:255',
-        'date' => 'required|string|max:255',
-        'start' => 'required|string|max:255',
+        'date' => 'required|date_format:Y-m-d',
+        'start' => 'required|date_format:H:i',
         'zona' => 'nullable|string|max:255',
         'maps' => 'nullable|string|max:500',
     ];
@@ -54,7 +56,9 @@ class Acara extends Component
         'vanue.required' => 'Nama lokasi/venue wajib diisi.',
         'alamat.required' => 'Alamat lokasi wajib diisi.',
         'date.required' => 'Tanggal acara wajib diisi.',
+        'date.date_format' => 'Format tanggal acara tidak valid.',
         'start.required' => 'Waktu mulai wajib diisi.',
+        'start.date_format' => 'Format waktu mulai tidak valid (HH:MM).',
     ];
 
     public function edit(int $id): void
@@ -136,7 +140,15 @@ class Acara extends Component
     {
         $this->authorizeInvitationState();
         $this->maps = $this->sanitizeMapsUrl($this->maps);
-        $this->validate();
+
+        $rules = $this->rules;
+        if (! $this->selesai && trim($this->end) !== '') {
+            $rules['end'] = 'date_format:H:i';
+        }
+
+        $this->validate($rules, array_merge($this->messages, [
+            'end.date_format' => 'Format jam selesai tidak valid (HH:MM).',
+        ]));
 
         $jamEndValue = ($this->selesai || empty(trim($this->end))) ? 'Selesai' : trim($this->end);
 
@@ -198,7 +210,9 @@ class Acara extends Component
     {
         $data = $this->authorizeInvitationState(['eventType']);
 
-        $dataAcara = KelolaUndanganAcara::where('data_id', $this->dataId)->orderBy('id')->get();
+        $dataAcara = KelolaUndanganAcara::where('data_id', $this->dataId)
+            ->orderBy('id')
+            ->paginate(12);
 
         return view('livewire.dashboard.kelola.acara', [
             'dataAcara' => $dataAcara,

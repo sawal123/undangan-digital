@@ -121,7 +121,7 @@ class Data extends Model
     public static function generateUniqueUid()
     {
         do {
-            $uid = Str::random(4);
+            $uid = Str::random(8);
         } while (static::where('uid', $uid)->exists());
 
         return $uid;

@@ -6,7 +6,6 @@ use App\Models\Admin\PaySetting;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Facades\DB;
 
 class Transaction extends Model
 {
@@ -65,12 +64,12 @@ class Transaction extends Model
 
     public function scopeSuccessful($query)
     {
-        return $query->whereIn(DB::raw('UPPER(payment_status)'), [self::STATUS_SUCCESS, self::STATUS_SETTLEMENT]);
+        return $query->whereIn('payment_status', [self::STATUS_SUCCESS, self::STATUS_SETTLEMENT]);
     }
 
     public function scopePendingStatus($query)
     {
-        return $query->whereIn(DB::raw('UPPER(payment_status)'), [self::STATUS_PENDING, self::STATUS_CHALLENGE]);
+        return $query->whereIn('payment_status', [self::STATUS_PENDING, self::STATUS_CHALLENGE]);
     }
 
     public function user()

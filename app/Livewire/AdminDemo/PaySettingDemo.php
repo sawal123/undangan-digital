@@ -57,6 +57,12 @@ class PaySettingDemo extends Component
     public function toggleActive(int $id): void
     {
         $p = PaySetting::findOrFail($id);
+
+        if ($p->isActive && PaySetting::where('isActive', true)->whereKeyNot($p->id)->doesntExist()) {
+            session()->flash('error', 'Minimal harus ada satu metode pembayaran yang aktif.');
+            return;
+        }
+
         $p->isActive = !$p->isActive;
         $p->save();
         session()->flash('message', 'Status metode pembayaran berhasil diperbarui.');
@@ -85,7 +91,7 @@ class PaySettingDemo extends Component
                 PaySetting::create([
                     'bank' => trim($this->bank),
                     'category' => $this->category,
-                    'fee' => (int) $this->fee,
+                    'fee' => $this->normalizeFee(),
                     'deskripsi' => trim($this->deskripsi),
                     'image' => $newImage,
                     'isActive' => true,
@@ -98,10 +104,11 @@ class PaySettingDemo extends Component
             $this->resetInput();
             $this->dispatch('close-modal', name: 'pay-modal');
         } catch (\Throwable $e) {
+            report($e);
             if ($newImage) {
                 Storage::disk('public')->delete($newImage);
             }
-            session()->flash('error', 'Gagal menyimpan metode pembayaran: ' . $e->getMessage());
+            session()->flash('error', 'Gagal menyimpan metode pembayaran. Silakan coba lagi.');
         }
     }
 
@@ -132,7 +139,7 @@ class PaySettingDemo extends Component
         $data = [
             'bank' => trim($this->bank),
             'category' => $this->category,
-            'fee' => (int) $this->fee,
+            'fee' => $this->normalizeFee(),
             'deskripsi' => trim($this->deskripsi),
             'slug' => Str::slug($this->bank),
             'midtrans_code' => $this->midtrans_code,
@@ -162,10 +169,11 @@ class PaySettingDemo extends Component
             $this->resetInput();
             $this->dispatch('close-modal', name: 'pay-modal');
         } catch (\Throwable $e) {
+            report($e);
             if ($newImage) {
                 Storage::disk('public')->delete($newImage);
             }
-            session()->flash('error', 'Gagal memperbarui metode pembayaran: ' . $e->getMessage());
+            session()->flash('error', 'Gagal memperbarui metode pembayaran. Silakan coba lagi.');
         }
     }
 
@@ -192,13 +200,34 @@ class PaySettingDemo extends Component
         }
 
         return [
-            'bank' => 'required|string|max:255',
+            'bank' => [
+                'required',
+                'string',
+                'max:255',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $slug = Str::slug((string) $value);
+                    $exists = PaySetting::where('slug', $slug)
+                        ->when($this->pay_id, fn ($q) => $q->whereKeyNot($this->pay_id))
+                        ->exists();
+
+                    if ($exists) {
+                        $fail('Metode pembayaran dengan nama serupa sudah ada.');
+                    }
+                },
+            ],
             'category' => ['required', Rule::in($this->categories)],
             'midtrans_code' => ['required', 'string', 'max:50', Rule::in($this->allowedMidtransCodes($this->category))],
             'fee' => $feeRules,
             'deskripsi' => 'nullable|string|max:500',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,svg,webp|max:2048',
         ];
+    }
+
+    private function normalizeFee(): string
+    {
+        return $this->category === 'ewallet'
+            ? (string) (float) $this->fee
+            : (string) (int) $this->fee;
     }
 
     private function allowedMidtransCodes(?string $category): array

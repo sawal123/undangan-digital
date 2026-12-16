@@ -41,7 +41,7 @@
                             <span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 uppercase">{{ $p->type }}</span>
                         </td>
                         <td class="px-5 py-3.5 text-sm">
-                            {{ $p->type === 'persen' ? $p->promo . '%' : 'Rp ' . number_format($p->promo, 0, ',', '.') }}
+                            {{ in_array($p->type, ['persen', 'percentage'], true) ? $p->promo . '%' : 'Rp ' . number_format($p->promo, 0, ',', '.') }}
                         </td>
                         <td class="px-5 py-3.5 text-center">
                             <div class="flex gap-1 justify-center">
@@ -83,6 +83,24 @@
                 </select>
             </div>
             <x-ui.input label="Nilai Potongan" wire:model="promoDiscount" type="number" />
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5 uppercase tracking-wider">Berlaku Sampai (Opsional)</label>
+                    <input type="date" wire:model="promoExpiredAt" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-800 dark:text-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5 uppercase tracking-wider">Batas Pemakaian (Opsional)</label>
+                    <input type="number" min="0" wire:model="promoUsageLimit" placeholder="Tanpa batas" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-800 dark:text-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5 uppercase tracking-wider">Minimum Transaksi (Opsional)</label>
+                <input type="number" min="0" wire:model="promoMinTransaction" placeholder="Tanpa minimum" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-800 dark:text-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+            </div>
+            <label class="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400 cursor-pointer">
+                <input type="checkbox" wire:model="promoIsActive" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
+                Promo Aktif
+            </label>
             <div class="flex justify-end gap-2 mt-6">
                 <x-ui.button variant="secondary" type="button" x-on:click="$dispatch('close-modal', { name: 'promo-modal' })">Batal</x-ui.button>
                 <x-ui.button variant="primary" type="submit" :loadingTarget="$isEditPromo ? 'updatePromo' : 'storePromo'" :loadingText="$isEditPromo ? 'Memperbarui...' : 'Menyimpan...'">{{ $isEditPromo ? 'Update' : 'Simpan' }}</x-ui.button>

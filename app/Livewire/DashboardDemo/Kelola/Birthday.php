@@ -87,10 +87,6 @@ class Birthday extends Component
         $profile = BirthdayProfile::where('data_id', $this->dataId)->first();
         $photoPath = is_object($this->photo) ? $this->photo->store('birthday', 'public') : null;
 
-        if ($profile && $photoPath && $profile->photo && Storage::disk('public')->exists($profile->photo)) {
-            Storage::disk('public')->delete($profile->photo);
-        }
-
         $data = [
             'data_id' => $this->dataId,
             'name' => $this->name,
@@ -104,10 +100,24 @@ class Birthday extends Component
             $data['photo'] = $photoPath;
         }
 
-        BirthdayProfile::updateOrCreate(
-            ['data_id' => $this->dataId],
-            $data
-        );
+        try {
+            BirthdayProfile::updateOrCreate(
+                ['data_id' => $this->dataId],
+                $data
+            );
+        } catch (\Throwable $e) {
+            report($e);
+            if ($photoPath) {
+                Storage::disk('public')->delete($photoPath);
+            }
+            session()->flash('error', 'Gagal menyimpan profil ulang tahun. Silakan coba lagi.');
+
+            return;
+        }
+
+        if ($profile && $photoPath && $profile->photo && Storage::disk('public')->exists($profile->photo)) {
+            Storage::disk('public')->delete($profile->photo);
+        }
 
         session()->flash('message', 'Profil ulang tahun berhasil disimpan.');
         $this->loadProfile();

@@ -9,6 +9,7 @@ use App\Models\KelolaUndangan\Ucapan as KelolaUndanganUcapan;
 use App\Models\teksWhatsApp;
 use App\Services\InvitationMessageRenderer;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
@@ -147,7 +148,14 @@ class Tamu extends Component
     public function delete(string $kode): void
     {
         $this->authorizeInvitationState();
-        $tamu = TamuModel::where('data_id', $this->dataId)->where('kode', $kode)->firstOrFail();
+        if (trim($kode) === '') {
+            session()->flash('error', 'Tamu tidak valid.');
+            return;
+        }
+        $tamu = TamuModel::where('data_id', $this->dataId)
+            ->whereNotNull('kode')
+            ->where('kode', $kode)
+            ->firstOrFail();
         $tamu->delete();
         session()->flash('message', 'Tamu berhasil dihapus.');
     }
@@ -213,11 +221,8 @@ class Tamu extends Component
             ]);
             session()->flash('message', 'Tamu berhasil diperbarui.');
         } else {
-            $kode = $this->generateGuestCode();
-            TamuModel::create([
-                'data_id' => $this->dataId,
+            $this->createGuestWithUniqueCode([
                 'nama' => trim($this->nama),
-                'kode' => $kode,
                 'nomor' => $normalizedPhone,
                 'sesi' => $sesiVal,
                 'slug' => Str::slug($this->nama),
@@ -246,6 +251,25 @@ class Tamu extends Component
         } while (TamuModel::where('data_id', $this->dataId)->where('kode', $kode)->exists());
 
         return $kode;
+    }
+
+    private function createGuestWithUniqueCode(array $attributes): TamuModel
+    {
+        $attempts = 0;
+
+        while (true) {
+            $attempts++;
+            try {
+                return TamuModel::create(array_merge($attributes, [
+                    'data_id' => $this->dataId,
+                    'kode' => $this->generateGuestCode(),
+                ]));
+            } catch (\Illuminate\Database\QueryException $e) {
+                if ($attempts >= 3) {
+                    throw $e;
+                }
+            }
+        }
     }
 
     public function openImportModal(): void
@@ -292,47 +316,64 @@ class Tamu extends Component
         }
 
         $importedCount = 0;
+        $skippedCount = 0;
         $rowNumber = 0;
 
-        DB::transaction(function () use ($handle, &$importedCount, &$rowNumber) {
-            while (($row = fgetcsv($handle, 1000, ',')) !== false) {
-                $rowNumber++;
-                if ($rowNumber === 1 && isset($row[0])) {
-                    $firstCol = strtolower(trim(preg_replace('/[\x00-\x1F\x80-\xFF]/', '', $row[0])));
-                    if ($firstCol === 'nama' || $firstCol === 'name') {
+        try {
+            DB::transaction(function () use ($handle, &$importedCount, &$skippedCount, &$rowNumber) {
+                while (($row = fgetcsv($handle, 0, ',')) !== false) {
+                    $rowNumber++;
+                    if ($rowNumber === 1 && isset($row[0])) {
+                        $firstCol = strtolower(trim(preg_replace('/[\x00-\x1F\x80-\xFF]/', '', $row[0])));
+                        if ($firstCol === 'nama' || $firstCol === 'name') {
+                            continue;
+                        }
+                    }
+
+                    $name = isset($row[0]) ? trim($row[0]) : '';
+                    $rawPhone = isset($row[1]) ? trim($row[1]) : '';
+                    $sesi = isset($row[2]) ? trim($row[2]) : '';
+
+                    $validator = Validator::make(
+                        ['nama' => $name, 'sesi' => $sesi],
+                        ['nama' => 'required|string|max:255', 'sesi' => 'nullable|string|max:50']
+                    );
+
+                    if ($validator->fails()) {
+                        $skippedCount++;
                         continue;
                     }
+
+                    $normalizedPhone = $this->normalizeWhatsAppNumber($rawPhone);
+
+                    $this->createGuestWithUniqueCode([
+                        'nama' => $name,
+                        'nomor' => $normalizedPhone,
+                        'sesi' => $sesi ?: null,
+                        'slug' => Str::slug($name),
+                    ]);
+
+                    $importedCount++;
                 }
-
-                $name = isset($row[0]) ? trim($row[0]) : '';
-                if (empty($name)) {
-                    continue;
-                }
-
-                $rawPhone = isset($row[1]) ? trim($row[1]) : '';
-                $sesi = isset($row[2]) ? trim($row[2]) : null;
-                $normalizedPhone = $this->normalizeWhatsAppNumber($rawPhone);
-                $kode = $this->generateGuestCode();
-
-                TamuModel::create([
-                    'data_id' => $this->dataId,
-                    'nama' => $name,
-                    'kode' => $kode,
-                    'nomor' => $normalizedPhone,
-                    'sesi' => $sesi ?: null,
-                    'slug' => Str::slug($name),
-                ]);
-
-                $importedCount++;
-            }
-        });
+            });
+        } catch (\Throwable $e) {
+            report($e);
+            fclose($handle);
+            $this->csvFile = null;
+            session()->flash('error', 'Gagal mengimpor data tamu. Periksa kembali isi file CSV Anda.');
+            return;
+        }
 
         fclose($handle);
         $this->csvFile = null;
         $this->dispatch('close-modal', name: 'import-tamu-modal');
 
         if ($importedCount > 0) {
-            session()->flash('message', "Berhasil mengimpor {$importedCount} tamu baru.");
+            $message = "Berhasil mengimpor {$importedCount} tamu baru.";
+            if ($skippedCount > 0) {
+                $message .= " {$skippedCount} baris dilewati karena tidak valid.";
+            }
+            session()->flash('message', $message);
         } else {
             session()->flash('error', 'Tidak ada data tamu yang valid untuk diimpor dari file CSV.');
         }
@@ -344,8 +385,7 @@ class Tamu extends Component
         $invitation = $this->ownedInvitationById($this->dataId);
         $tamus = TamuModel::where('data_id', $this->dataId)
             ->with(['ucapan'])
-            ->orderBy('id', 'asc')
-            ->get();
+            ->lazyById(500);
 
         $filename = 'tamu_' . ($invitation->slug ?: 'undangan') . '_' . date('Ymd_His') . '.csv';
 
@@ -464,18 +504,35 @@ class Tamu extends Component
             ->paginate(10, ['*'], 'tamuPage');
 
         // 2. Data RSVP & Kehadiran (Tab 2)
+        $statusMap = [
+            'Hadir' => ['Hadir', 'hadir', 'yes'],
+            'Tidak Hadir' => ['Tidak Hadir', 'tidak_hadir', 'tidak', 'no', 'tidak_datang'],
+            'Ragu' => ['Akan Hadir', 'akan hadir', 'ragu', 'maybe'],
+        ];
+
+        // Hitung rekap berdasarkan ucapan terakhir per tamu agar tamu dengan
+        // lebih dari satu ucapan tidak menggandakan angka.
+        $latestPerTamu = fn () => KelolaUndanganUcapan::query()
+            ->selectRaw('MAX(id)')
+            ->where('data_id', $this->dataId)
+            ->groupBy('tamu_id');
+
+        $rsvpLatest = fn () => KelolaUndanganUcapan::query()
+            ->where('data_id', $this->dataId)
+            ->whereIn('id', $latestPerTamu());
+
         $totalTamu = TamuModel::where('data_id', $this->dataId)->count();
-        $totalHadir = KelolaUndanganUcapan::where('data_id', $this->dataId)->whereIn('status', ['Hadir', 'hadir'])->count();
-        $totalPaxHadir = (int) KelolaUndanganUcapan::where('data_id', $this->dataId)->whereIn('status', ['Hadir', 'hadir'])->sum('jumlah_hadir');
-        $totalTidakHadir = KelolaUndanganUcapan::where('data_id', $this->dataId)->whereIn('status', ['Tidak Hadir', 'tidak_hadir', 'tidak'])->count();
-        $totalAkanHadir = KelolaUndanganUcapan::where('data_id', $this->dataId)->whereIn('status', ['Akan Hadir', 'ragu', 'maybe'])->count();
-        $totalRespon = KelolaUndanganUcapan::where('data_id', $this->dataId)->count();
+        $totalHadir = $rsvpLatest()->whereIn('status', $statusMap['Hadir'])->count();
+        $totalPaxHadir = (int) $rsvpLatest()->whereIn('status', $statusMap['Hadir'])->sum('jumlah_hadir');
+        $totalTidakHadir = $rsvpLatest()->whereIn('status', $statusMap['Tidak Hadir'])->count();
+        $totalAkanHadir = $rsvpLatest()->whereIn('status', $statusMap['Ragu'])->count();
+        $totalRespon = $rsvpLatest()->count();
         $totalBelumRespon = max(0, $totalTamu - $totalRespon);
 
         $rsvpList = KelolaUndanganUcapan::with('tamu')
             ->where('data_id', $this->dataId)
-            ->when($this->rsvpFilter !== 'all', function ($q) {
-                $q->where('status', $this->rsvpFilter);
+            ->when($this->rsvpFilter !== 'all', function ($q) use ($statusMap) {
+                $q->whereIn('status', $statusMap[$this->rsvpFilter] ?? [$this->rsvpFilter]);
             })
             ->when(!empty(trim($this->rsvpSearch)), function ($q) {
                 $term = '%' . trim($this->rsvpSearch) . '%';

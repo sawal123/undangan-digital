@@ -104,7 +104,7 @@ class BukuTamu extends Component
             ->where(function ($q) use ($targetCode) {
                 $q->where('kode', $targetCode)
                   ->orWhere('nomor', $targetCode)
-                  ->orWhere('id', $targetCode);
+                  ->orWhere('id', is_numeric($targetCode) ? (int) $targetCode : 0);
             })
             ->first();
 
@@ -159,17 +159,17 @@ class BukuTamu extends Component
     {
         $this->authorizeInvitationState();
         $invitation = $this->ownedInvitationById($this->dataId);
-        $tamus = Tamu::where('data_id', $this->dataId)
-            ->with(['ucapan'])
-            ->orderByRaw('waktu_kehadiran IS NULL, waktu_kehadiran ASC')
-            ->get();
 
         $filename = 'buku_tamu_' . ($invitation->slug ?: 'undangan') . '_' . date('Ymd_His') . '.csv';
 
-        return response()->streamDownload(function () use ($tamus) {
+        return response()->streamDownload(function () {
             $handle = fopen('php://output', 'w');
             fputs($handle, "\xEF\xBB\xBF");
             fputcsv($handle, ['Nama Tamu', 'Kode', 'WhatsApp', 'Sesi', 'Status Kehadiran', 'Waktu Check-In', 'Petugas']);
+
+            $tamus = Tamu::where('data_id', $this->dataId)
+                ->orderByRaw('waktu_kehadiran IS NULL, waktu_kehadiran ASC')
+                ->cursor();
 
             foreach ($tamus as $tamu) {
                 fputcsv($handle, [

@@ -11,6 +11,12 @@ class FiturUcapan extends Model
     use HasFactory;
     protected $fillable=['data_id', 'isActive', 'publicIsActive','viewIsActive'];
 
+    protected $casts = [
+        'isActive' => 'boolean',
+        'publicIsActive' => 'boolean',
+        'viewIsActive' => 'boolean',
+    ];
+
     public function data(){
         return $this->belongsTo(Data::class);
     }

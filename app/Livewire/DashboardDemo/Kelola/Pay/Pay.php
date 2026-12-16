@@ -83,7 +83,7 @@ class Pay extends Component
         try {
             $this->paymentGateway = PaySetting::where('isActive', true)->findOrFail($this->paymentGatewayId);
             $amounts = app(PaymentCalculator::class)->calculate($this->code ?: null, $this->paymentGateway);
-            $this->codee = $amounts['promo'];
+            $this->codee = $amounts['promo']?->kode;
             $this->harga = $amounts['base_price'];
             $this->promo = $amounts['discount_amount'];
             $this->fee = $amounts['fee_amount'];
@@ -129,23 +129,57 @@ class Pay extends Component
 
         $amounts = app(PaymentCalculator::class)->calculate($this->code ?: null, $paymentMethod);
 
-        $transactions = DB::transaction(function () use ($data, $paymentMethod, $amounts) {
-            return Transaction::create([
-                'invoice' => $this->generateInvoice(),
-                'user_id' => Auth::id(),
-                'data_id' => $data->id,
-                'link_snap' => '',
-                'kode' => $amounts['promo']?->kode ?? '',
-                'price' => $amounts['base_price'],
-                'promo' => $amounts['discount_amount'],
-                'discount_amount' => $amounts['discount_amount'],
-                'fee_amount' => $amounts['fee_amount'],
-                'gross_amount' => $amounts['gross_amount'],
-                'payment_status' => 'PENDING',
-                'payment_type' => (string) $paymentMethod->id,
-                'payment_method_id' => $paymentMethod->id,
-            ]);
+        [$transactions, $reused] = DB::transaction(function () use ($data, $paymentMethod, $amounts) {
+            $lockedData = Data::whereKey($data->id)->lockForUpdate()->firstOrFail();
+
+            if (Transaction::where('data_id', $lockedData->id)->successful()->exists()) {
+                throw ValidationException::withMessages(['payment' => 'Undangan ini sudah dibayar.']);
+            }
+
+            $pendingSameMethod = Transaction::where('data_id', $lockedData->id)
+                ->pendingStatus()
+                ->where('payment_method_id', $paymentMethod->id)
+                ->whereNotNull('link_snap')
+                ->where('link_snap', '!=', '')
+                ->latest('id')
+                ->first();
+
+            if ($pendingSameMethod) {
+                return [$pendingSameMethod, true];
+            }
+
+            $transaction = null;
+            for ($attempt = 0; $attempt < 3; $attempt++) {
+                try {
+                    $transaction = Transaction::create([
+                        'invoice' => $this->generateInvoice(),
+                        'user_id' => Auth::id(),
+                        'data_id' => $lockedData->id,
+                        'link_snap' => '',
+                        'kode' => $amounts['promo']?->kode ?? '',
+                        'price' => $amounts['base_price'],
+                        'promo' => $amounts['discount_amount'],
+                        'discount_amount' => $amounts['discount_amount'],
+                        'fee_amount' => $amounts['fee_amount'],
+                        'gross_amount' => $amounts['gross_amount'],
+                        'payment_status' => 'PENDING',
+                        'payment_type' => (string) $paymentMethod->id,
+                        'payment_method_id' => $paymentMethod->id,
+                    ]);
+                    break;
+                } catch (\Illuminate\Database\QueryException $e) {
+                    if ($attempt === 2) {
+                        throw $e;
+                    }
+                }
+            }
+
+            return [$transaction, false];
         });
+
+        if ($reused) {
+            return $this->redirect($transactions->link_snap);
+        }
 
         if ($paymentMethod->category === 'manual') {
             return $this->redirectRoute('dashboard.tunai', ['id' => $data->uid]);
@@ -197,7 +231,7 @@ class Pay extends Component
             session()->flash('message', 'Gagal membuat pembayaran Midtrans. Silakan coba lagi.');
         }
 
-        return $this->redirect(request()->header('Referer'));
+        return $this->redirect(request()->header('Referer') ?: route('dashboard.undangan.kelola', ['id' => $data->uid]));
     }
 
     public function mount($id = null)

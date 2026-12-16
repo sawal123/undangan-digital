@@ -125,12 +125,12 @@
                 <div class="flex items-center justify-end gap-2 border-t md:border-t-0 pt-3 md:pt-0 border-slate-100 dark:border-slate-800">
                     <!-- Sort Reorder Buttons -->
                     <div class="flex items-center gap-0.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
-                        <button type="button" @if($index === 0) disabled @else wire:click="moveUp({{ $item->sort }})" wire:loading.attr="disabled" @endif
+                        <button type="button" @if($index === 0 && $rundowns->onFirstPage()) disabled @else wire:click="moveUp({{ $item->sort }})" wire:loading.attr="disabled" @endif
                             title="Pindahkan ke atas"
                             class="p-1.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 disabled:opacity-30 disabled:pointer-events-none transition-colors">
                             <i data-lucide="chevron-up" class="w-4 h-4"></i>
                         </button>
-                        <button type="button" @if($rundowns->count() === $index + 1) disabled @else wire:click="moveDown({{ $item->sort }})" wire:loading.attr="disabled" @endif
+                        <button type="button" @if($rundowns->count() === $index + 1 && $rundowns->onLastPage()) disabled @else wire:click="moveDown({{ $item->sort }})" wire:loading.attr="disabled" @endif
                             title="Pindahkan ke bawah"
                             class="p-1.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 disabled:opacity-30 disabled:pointer-events-none transition-colors">
                             <i data-lucide="chevron-down" class="w-4 h-4"></i>
@@ -172,6 +172,12 @@
             </div>
         @endforelse
     </div>
+
+    @if ($rundowns->hasPages())
+        <div>
+            {{ $rundowns->links('components.ui.pagination') }}
+        </div>
+    @endif
 
     <!-- Modal Form: Add / Edit Rundown -->
     <x-ui.modal name="rundown-modal" :title="$selectedRundownId ? 'Edit Susunan Acara' : 'Tambah Susunan Acara'" icon="clock" maxWidth="lg">

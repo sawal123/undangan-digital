@@ -56,20 +56,13 @@ class Wanita extends Component
             'newImage.image' => 'File harus berupa gambar.',
         ]);
 
-        $wanita = ModelsWanita::where('data_id', $this->dataId)->first();
-
-        $uploadedPath = null;
+        $uploadedPath = $this->newImage ? $this->newImage->store('wanita', 'public') : null;
         $oldFileToDelete = null;
 
-        if ($this->newImage) {
-            $uploadedPath = $this->newImage->store('wanita', 'public');
-            if ($wanita && $wanita->image) {
-                $oldFileToDelete = $wanita->image;
-            }
-        }
-
         try {
-            DB::transaction(function () use ($wanita, $uploadedPath) {
+            DB::transaction(function () use ($uploadedPath, &$oldFileToDelete) {
+                $wanita = ModelsWanita::where('data_id', $this->dataId)->lockForUpdate()->first();
+
                 $payload = [
                     'nama_lengkap' => trim($this->nama),
                     'nama_panggilan' => trim($this->panggilan),
@@ -77,6 +70,9 @@ class Wanita extends Component
                 ];
 
                 if ($uploadedPath) {
+                    if ($wanita && $wanita->image) {
+                        $oldFileToDelete = $wanita->image;
+                    }
                     $payload['image'] = $uploadedPath;
                 }
 
@@ -101,10 +97,11 @@ class Wanita extends Component
             $this->resetValidation();
             session()->flash('message', 'Data mempelai wanita berhasil disimpan.');
         } catch (\Throwable $e) {
+            report($e);
             if ($uploadedPath) {
                 Storage::disk('public')->delete($uploadedPath);
             }
-            session()->flash('error', 'Gagal menyimpan data mempelai wanita: ' . $e->getMessage());
+            session()->flash('error', 'Gagal menyimpan data mempelai wanita. Silakan coba lagi.');
         }
     }
 

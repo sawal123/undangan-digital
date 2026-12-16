@@ -291,12 +291,27 @@ class TemaController extends Controller
             abort_if($duplicate, 429, 'Ucapan yang sama sudah dikirim.');
 
             if (! $tamu && $isPublicActive) {
-                $addTamu = Tamu::create([
-                    'data_id' => $data->id,
-                    'kode' => Str::lower(Str::random(12)),
-                    'nama' => $va['nama'],
-                    'slug' => Str::slug($va['nama']),
-                ]);
+                $attempts = 0;
+                while (true) {
+                    $attempts++;
+                    do {
+                        $kode = Str::lower(Str::random(12));
+                    } while (Tamu::where('data_id', $data->id)->where('kode', $kode)->exists());
+
+                    try {
+                        $addTamu = Tamu::create([
+                            'data_id' => $data->id,
+                            'kode' => $kode,
+                            'nama' => $va['nama'],
+                            'slug' => Str::slug($va['nama']),
+                        ]);
+                        break;
+                    } catch (\Illuminate\Database\QueryException $e) {
+                        if ($attempts >= 3) {
+                            throw $e;
+                        }
+                    }
+                }
             }
 
             $guest = $tamu ?: $addTamu;

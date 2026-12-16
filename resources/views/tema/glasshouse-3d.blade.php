@@ -78,9 +78,9 @@
     $hasMusic = (bool) ($data->sound && $data->sound->isActive && $data->sound->sound && $data->sound->sound !== 'null');
 
     $ucapanList = $ucapan ?? collect();
-    $countHadir = $ucapanList->filter(fn ($u) => strtolower((string) $u->status) === 'hadir')->count();
-    $countRagu = $ucapanList->filter(fn ($u) => strtolower((string) $u->status) === 'ragu')->count();
-    $countTidak = $ucapanList->filter(fn ($u) => in_array(strtolower((string) $u->status), ['tidak_hadir', 'tidak_datang', 'tidak hadir'], true))->count();
+    $countHadir = $ucapanList->filter(fn ($u) => in_array(strtolower((string) $u->status), ['hadir', 'yes'], true))->count();
+    $countRagu = $ucapanList->filter(fn ($u) => in_array(strtolower((string) $u->status), ['ragu', 'maybe', 'akan hadir'], true))->count();
+    $countTidak = $ucapanList->filter(fn ($u) => in_array(strtolower((string) $u->status), ['tidak_hadir', 'tidak_datang', 'tidak hadir', 'tidak', 'no'], true))->count();
 
     $customTitleFont = $data->dataFont?->titleFont?->nama_font ?? null;
     $customSubFont = $data->dataFont?->subFont?->nama_font ?? null;

@@ -22,7 +22,9 @@
 
     $coverBgImage = $storageUrl($data->coverUndangan?->cover_satu)
         ?? asset('tema/kastil-3d/images/bg-castle.webp');
-    $heroCoupleImage = $storageUrl($data->coverUndangan?->cover_dua)
+    $thumbnailImage = ($thumbnailWa ?? null)?->thumbnail ?? $data->thumbnailWas?->thumbnail;
+    $heroCoupleImage = $storageUrl($thumbnailImage)
+        ?? $storageUrl($data->coverUndangan?->cover_dua)
         ?? $storageUrl($data->coverUndangan?->cover_satu)
         ?? asset('tema/kastil-3d/images/couple-hero.webp');
     $priaImage = $storageUrl($pria?->image) ?? asset('tema/kastil-3d/images/groom.webp');
@@ -42,8 +44,16 @@
     $eventDateText = $eventDate ? $eventDate->translatedFormat('l, d F Y') : 'Segera Diumumkan';
     $coverDateText = $eventDate ? $eventDate->translatedFormat('d • F • Y') : ($data->setting?->acara ?? 'Save The Date');
 
+    // Ikuti variable visit $calendarData (CalendarService) agar countdown konsisten
+    // dengan tombol Google Calendar dan file .ICS.
     $countdownIso = now()->addDays(30)->format('Y-m-d\TH:i:sP');
-    if ($eventDate) {
+    if (!empty($calendarData['start'] ?? null)) {
+        try {
+            $countdownIso = Carbon::parse($calendarData['start'])->format('Y-m-d\TH:i:sP');
+        } catch (\Throwable $e) {
+            $countdownIso = now()->addDays(30)->format('Y-m-d\TH:i:sP');
+        }
+    } elseif ($eventDate) {
         try {
             $countdownIso = Carbon::parse($primaryEvent->date . ' ' . $eventTime)->format('Y-m-d\TH:i:sP');
         } catch (\Throwable $e) {
@@ -68,9 +78,9 @@
     $hasMusic = (bool) ($data->sound && $data->sound->isActive && $data->sound->sound && $data->sound->sound !== 'null');
 
     $ucapanList = $ucapan ?? collect();
-    $countHadir = $ucapanList->filter(fn ($u) => strtolower((string) $u->status) === 'hadir')->count();
-    $countRagu = $ucapanList->filter(fn ($u) => strtolower((string) $u->status) === 'ragu')->count();
-    $countTidak = $ucapanList->filter(fn ($u) => in_array(strtolower((string) $u->status), ['tidak_hadir', 'tidak_datang', 'tidak hadir'], true))->count();
+    $countHadir = $ucapanList->filter(fn ($u) => in_array(strtolower((string) $u->status), ['hadir', 'yes'], true))->count();
+    $countRagu = $ucapanList->filter(fn ($u) => in_array(strtolower((string) $u->status), ['ragu', 'maybe', 'akan hadir'], true))->count();
+    $countTidak = $ucapanList->filter(fn ($u) => in_array(strtolower((string) $u->status), ['tidak_hadir', 'tidak_datang', 'tidak hadir', 'tidak', 'no'], true))->count();
 
     $customTitleFont = $data->dataFont?->titleFont?->nama_font ?? null;
     $customSubFont = $data->dataFont?->subFont?->nama_font ?? null;
@@ -1169,8 +1179,15 @@
           </div>
         </div>
 
+        <div id="rsvpSuccess" role="status" class="mb-4 px-4 py-2.5 rounded-2xl bg-castle-100/80 border border-castle-400/40 text-castle-900 text-xs font-medium text-center {{ session('message') ? '' : 'hidden' }}">
+          {{ session('message') }}
+        </div>
+        <div id="rsvpError" role="alert" class="mb-4 px-4 py-2.5 rounded-2xl bg-rose-50 border border-rose-300 text-rose-700 text-xs font-medium text-center {{ session('error') || $errors->any() ? '' : 'hidden' }}">
+          {{ session('error') ?: ($errors->any() ? $errors->first() : '') }}
+        </div>
+
         @if ($canPublicUcapan || !empty($kode))
-          <form method="POST" action="{{ route('savedoa') }}" class="reveal-3d glass-card rounded-3xl p-5 space-y-3.5 mb-6">
+          <form id="rsvpForm" method="POST" action="{{ route('savedoa') }}" class="reveal-3d glass-card rounded-3xl p-5 space-y-3.5 mb-6">
             @csrf
             <input type="hidden" name="dataId" value="{{ $data->id }}" />
             <input type="hidden" name="kode" value="{{ $kode ?? '' }}" />
@@ -1180,24 +1197,13 @@
               <input id="inputName" name="nama" type="text" required value="{{ old('nama', !empty($kode) ? $guestName : '') }}" placeholder="Masukkan nama Anda" class="w-full rounded-xl bg-cloud border border-gold-400/40 px-3.5 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-castle-400/50" />
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label for="inputStatus" class="block text-xs font-medium text-ink/80 mb-1">Kehadiran</label>
-                <select id="inputStatus" name="status" class="w-full rounded-xl bg-cloud border border-gold-400/40 px-3.5 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-castle-400/50">
-                  <option value="hadir">Hadir</option>
-                  <option value="ragu">Masih Ragu</option>
-                  <option value="tidak_hadir">Berhalangan</option>
-                </select>
-              </div>
-              <div>
-                <label for="inputCount" class="block text-xs font-medium text-ink/80 mb-1">Jumlah Tamu</label>
-                <select id="inputCount" name="jumlah_hadir" class="w-full rounded-xl bg-cloud border border-gold-400/40 px-3.5 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-castle-400/50">
-                  <option value="1">1 Orang</option>
-                  <option value="2">2 Orang</option>
-                  <option value="3">3 Orang</option>
-                  <option value="4">4 Orang</option>
-                </select>
-              </div>
+            <div>
+              <label for="inputStatus" class="block text-xs font-medium text-ink/80 mb-1">Kehadiran</label>
+              <select id="inputStatus" name="status" class="w-full rounded-xl bg-cloud border border-gold-400/40 px-3.5 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-castle-400/50">
+                <option value="hadir">Hadir</option>
+                <option value="ragu">Masih Ragu</option>
+                <option value="tidak_hadir">Berhalangan</option>
+              </select>
             </div>
 
             <div>
@@ -1392,6 +1398,84 @@
           copyText(btn.getAttribute('data-copy'), btn.getAttribute('data-label') || 'Teks');
         });
       });
+
+      const rsvpForm = document.getElementById('rsvpForm');
+      const rsvpSuccess = document.getElementById('rsvpSuccess');
+      const rsvpError = document.getElementById('rsvpError');
+      if (rsvpForm) {
+        rsvpForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const btn = rsvpForm.querySelector('button[type="submit"]');
+          const btnLabel = btn ? btn.querySelector('span') : null;
+          if (btn) btn.disabled = true;
+          if (btnLabel) btnLabel.textContent = 'Mengirim...';
+          rsvpSuccess?.classList.add('hidden');
+          rsvpError?.classList.add('hidden');
+          try {
+            const res = await fetch(rsvpForm.action, {
+              method: 'POST',
+              headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+              body: new FormData(rsvpForm)
+            });
+            const contentType = res.headers.get('content-type') || '';
+            const data = contentType.includes('application/json') ? await res.json() : null;
+            if (res.ok && data && data.message) {
+              rsvpForm.reset();
+              if (rsvpSuccess) {
+                rsvpSuccess.textContent = data.message;
+                rsvpSuccess.classList.remove('hidden');
+                rsvpSuccess.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }
+              const list = document.getElementById('wishesList');
+              if (list && data.doa) {
+                const st = String(data.doa.status || '').toLowerCase();
+                const stLabel = st === 'hadir' ? 'Hadir' : (st === 'ragu' ? 'Ragu' : 'Berhalangan');
+                const badgeCls = st === 'hadir' ? 'bg-castle-100 text-castle-900' : (st === 'ragu' ? 'bg-gold-300/35 text-gold-700' : 'bg-rosefair-100 text-rosefair-700');
+                const empty = list.querySelector('.text-center');
+                if (empty) empty.remove();
+                const card = document.createElement('div');
+                card.className = 'glass-card rounded-2xl p-4 space-y-1.5';
+                const head = document.createElement('div');
+                head.className = 'flex items-center justify-between gap-2';
+                const name = document.createElement('span');
+                name.className = 'font-semibold text-sm text-castle-900 truncate';
+                name.textContent = data.doa.nama || 'Tamu Undangan';
+                const badge = document.createElement('span');
+                badge.className = 'shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-semibold ' + badgeCls;
+                badge.textContent = stLabel;
+                head.append(name, badge);
+                const msg = document.createElement('p');
+                msg.className = 'text-xs text-ink/80 leading-relaxed';
+                msg.textContent = data.doa.ucapan || '';
+                const time = document.createElement('p');
+                time.className = 'text-[10px] text-ink/45';
+                time.textContent = data.doa.created_at || '';
+                card.append(head, msg, time);
+                list.prepend(card);
+              }
+            } else {
+              let msg = 'Terjadi kesalahan, silakan coba lagi.';
+              if (data) {
+                const firstErr = data.errors ? (Object.values(data.errors)[0] || [])[0] : null;
+                msg = firstErr || data.message || msg;
+              }
+              if (rsvpError) {
+                rsvpError.textContent = msg;
+                rsvpError.classList.remove('hidden');
+                rsvpError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }
+            }
+          } catch (err) {
+            if (rsvpError) {
+              rsvpError.textContent = 'Terjadi kesalahan jaringan, silakan coba lagi.';
+              rsvpError.classList.remove('hidden');
+            }
+          } finally {
+            if (btn) btn.disabled = false;
+            if (btnLabel) btnLabel.textContent = 'Kirim Ucapan';
+          }
+        });
+      }
 
       // Kupu-Kupu 3D Terbang
       const butterflyStage = document.getElementById('butterflyStage');

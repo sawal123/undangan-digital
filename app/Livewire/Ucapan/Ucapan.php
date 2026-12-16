@@ -41,7 +41,7 @@ class Ucapan extends Component
     public $message;
 
     protected $rules = [
-        'nama' => 'required|string|max:20',
+        'nama' => 'required|string|max:50',
         'ucapan' => 'required|string|max:255',
         'status' => 'required|string|max:255',
     ];
@@ -58,8 +58,8 @@ class Ucapan extends Component
     public function mount($data, $tamu, $kode = null)
     {
         $this->dataId = $data->id;
-        $this->publicIsActive = $data->FiturUcapan->publicIsActive ?? false;
-        $this->viewIsActive = $data->FiturUcapan->viewIsActive ?? false;
+        $this->publicIsActive = $data->FiturUcapan->publicIsActive ?? true;
+        $this->viewIsActive = $data->FiturUcapan->viewIsActive ?? true;
         $this->isActive = $data->FiturUcapan->isActive ?? false;
         $this->invitationIsActive = $data->canBeShared();
         $this->tamu = $tamu;
@@ -73,7 +73,7 @@ class Ucapan extends Component
     public function save()
     {
         $this->validate([
-            'nama' => 'required|string|max:20',
+            'nama' => 'required|string|max:50',
             'ucapan' => 'required|string|max:255',
             'status' => ['required', Rule::in(['hadir', 'tidak_hadir', 'tidak_datang', 'Hadir', 'Tidak Hadir', 'ragu', 'Datang Dong'])],
         ]);
@@ -106,17 +106,18 @@ class Ucapan extends Component
             $tamu = Tamu::where('data_id', $this->dataId)->where('kode', $this->kode)->first();
         }
 
-        if (! $tamu && ! $fitur->publicIsActive) {
+        $isPublicActive = $fitur->publicIsActive ?? true;
+
+        if (! $tamu && ! $isPublicActive) {
             $this->dispatch('toast', [
                 'type' => 'error',
                 'message' => 'Anda Tidak Masuk Dalam Daftar Tamu Yang Diundang.',
             ]);
 
             return;
-        } elseif (! $tamu && $fitur->publicIsActive) {
         }
 
-        DB::transaction(function () use ($tamu, &$addTamu, $fitur, $status) {
+        $isDuplicate = DB::transaction(function () use ($tamu, &$addTamu, $isPublicActive, $status) {
             $guestName = $tamu?->nama ?? $this->nama;
 
             $duplicate = KelolaUndanganUcapan::where('data_id', $this->dataId)
@@ -133,9 +134,11 @@ class Ucapan extends Component
                 })
                 ->exists();
 
-            abort_if($duplicate, 429, 'Ucapan yang sama sudah dikirim.');
+            if ($duplicate) {
+                return true;
+            }
 
-            if (! $tamu && $fitur->publicIsActive) {
+            if (! $tamu && $isPublicActive) {
                 $addTamu = Tamu::create([
                     'data_id' => $this->dataId,
                     'kode' => Str::lower(Str::random(12)),
@@ -150,7 +153,18 @@ class Ucapan extends Component
                 'ucapan' => $this->ucapan,
                 'status' => $status,
             ]);
+
+            return false;
         });
+
+        if ($isDuplicate) {
+            $this->dispatch('toast', [
+                'type' => 'error',
+                'message' => 'Ucapan yang sama sudah dikirim.',
+            ]);
+
+            return;
+        }
 
         // reset form setelah simpan
         $this->reset(['nama', 'ucapan', 'status']);
@@ -163,6 +177,7 @@ class Ucapan extends Component
     {
 
         $u = KelolaUndanganUcapan::where('data_id', $this->dataId)
+            ->with('tamu')
             ->orderBy('created_at', 'desc')
             ->get();
 

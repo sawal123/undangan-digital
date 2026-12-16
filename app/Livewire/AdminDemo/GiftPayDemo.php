@@ -95,10 +95,11 @@ class GiftPayDemo extends Component
             $this->resetInput();
             $this->dispatch('close-modal', name: 'gift-modal');
         } catch (\Throwable $e) {
+            report($e);
             if ($iconPath && Storage::disk('public')->exists($iconPath)) {
                 Storage::disk('public')->delete($iconPath);
             }
-            session()->flash('error', 'Gagal menyimpan gift pay: ' . $e->getMessage());
+            session()->flash('error', 'Gagal menyimpan gift pay. Silakan coba lagi.');
         }
     }
 
@@ -161,16 +162,23 @@ class GiftPayDemo extends Component
             $this->resetInput();
             $this->dispatch('close-modal', name: 'gift-modal');
         } catch (\Throwable $e) {
+            report($e);
             if ($newIcon && Storage::disk('public')->exists($newIcon)) {
                 Storage::disk('public')->delete($newIcon);
             }
-            session()->flash('error', 'Gagal memperbarui gift pay: ' . $e->getMessage());
+            session()->flash('error', 'Gagal memperbarui gift pay. Silakan coba lagi.');
         }
     }
 
     public function delete(int $id): void
     {
         $gift = GiftPay::findOrFail($id);
+
+        if ($gift->kado()->exists()) {
+            session()->flash('error', 'Metode gift tidak dapat dihapus karena masih digunakan pada data kado pengguna.');
+            return;
+        }
+
         $oldIcon = $gift->icon;
 
         try {
@@ -184,7 +192,8 @@ class GiftPayDemo extends Component
 
             session()->flash('message', 'Gift pay berhasil dihapus.');
         } catch (\Throwable $e) {
-            session()->flash('error', 'Gagal menghapus gift pay: ' . $e->getMessage());
+            report($e);
+            session()->flash('error', 'Gagal menghapus gift pay. Silakan coba lagi.');
         }
     }
 }

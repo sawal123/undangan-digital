@@ -25,19 +25,12 @@ class Streaming extends Component
     {
         $this->authorizeInvitationState();
 
-        $streaming = KelolaUndanganStreaming::where('data_id', $this->dataId)->first();
-        if ($streaming) {
-            $streaming->update([
+        KelolaUndanganStreaming::updateOrCreate(
+            ['data_id' => $this->dataId],
+            ['isActive' => $isActive]
+        );
 
-                'isActive' => $isActive,
-            ]);
-        } else {
-            KelolaUndanganStreaming::create([
-                'data_id' => $this->dataId,
-                'isActive' => $isActive,
-            ]);
-        }
-        // $this->fiturStreaming = KelolaUndanganStreaming::where('data_id', $this->dataId)->first();
+        $this->fiturStreaming = $isActive;
     }
 
     public function mount(string $id)
@@ -56,36 +49,28 @@ class Streaming extends Component
 
     public function save(): void
     {
+        $this->authorizeInvitationState();
+
+        // Validate streaming link with Laravel validation
+        $this->validate([
+            'link' => [
+                'nullable',
+                'url:http,https',
+                'max:2048',
+            ],
+        ], [
+            'link.url' => 'URL streaming harus menggunakan protocol http atau https.',
+            'link.max' => 'URL streaming terlalu panjang (maksimal 2048 karakter).',
+        ]);
+
         try {
-            $this->authorizeInvitationState();
-
-            // Validate streaming link with Laravel validation
-            $this->validate([
-                'link' => [
-                    'nullable',
-                    'url:http,https',
-                    'max:2048',
-                ],
-            ], [
-                'link.url' => 'URL streaming harus menggunakan protocol http atau https.',
-                'link.max' => 'URL streaming terlalu panjang (maksimal 2048 karakter).',
-            ]);
-
-            $streaming = KelolaUndanganStreaming::where('data_id', $this->dataId)->first();
-            if ($streaming) {
-                $streaming->update([
-                    'link' => $this->link,
-                ]);
-                session()->flash('message', 'Streaming Berhasil Diubah.');
-            } else {
-                KelolaUndanganStreaming::create([
-                    'data_id' => $this->dataId,
-                    'link' => $this->link,
-                ]);
-                session()->flash('message', 'Streaming Berhasil Ditambahkan.');
-            }
-        } catch (\Exception $e) {
-            \Log::error('Streaming save error', ['data_id' => $this->dataId, 'error' => $e->getMessage()]);
+            KelolaUndanganStreaming::updateOrCreate(
+                ['data_id' => $this->dataId],
+                ['link' => $this->link]
+            );
+            session()->flash('message', 'Link streaming berhasil disimpan.');
+        } catch (\Throwable $e) {
+            report($e);
             session()->flash('error', 'Terjadi kesalahan saat menyimpan streaming.');
         }
     }

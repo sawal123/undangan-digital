@@ -4,9 +4,14 @@
             <h2 class="text-2xl font-bold text-slate-800 dark:text-white">Kelola Theme</h2>
             <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Daftar tema undangan digital (Versi Livewire Demo).</p>
         </div>
-        <x-ui.button variant="primary" icon="plus" wire:click="create" loadingTarget="create" loadingText="Memuat...">
-            Add Theme
-        </x-ui.button>
+        <div class="flex items-center gap-2">
+            <x-ui.button variant="secondary" wire:click="toggleShowDeleted">
+                {{ $showDeleted ? 'Tampilkan Tema Aktif' : 'Tema Terhapus' }}
+            </x-ui.button>
+            <x-ui.button variant="primary" icon="plus" wire:click="create" loadingTarget="create" loadingText="Memuat...">
+                Add Theme
+            </x-ui.button>
+        </div>
     </div>
 
     @if (session()->has('message'))
@@ -64,6 +69,11 @@
                 </td>
                 <td class="px-5 py-3.5 text-center">
                     <div class="flex items-center justify-center gap-1">
+                        @if($theme->trashed())
+                            <button wire:click="restore({{ $theme->id }})" class="p-1.5 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 transition-colors" title="Pulihkan">
+                                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                            </button>
+                        @else
                         <button wire:click="edit({{ $theme->id }})" wire:loading.attr="disabled" wire:target="edit({{ $theme->id }})" class="p-1.5 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 transition-colors disabled:opacity-50" title="Edit">
                             <span wire:loading.remove wire:target="edit({{ $theme->id }})"><i data-lucide="pencil" class="w-4 h-4"></i></span>
                             <span wire:loading wire:target="edit({{ $theme->id }})"><x-loading-spinner class="w-4 h-4" /></span>
@@ -71,6 +81,7 @@
                         <button x-on:click="$dispatch('set-delete', { id: {{ $theme->id }}, method: 'delete' }); $dispatch('open-modal', { name: 'delete-modal' })" class="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-900/30 text-rose-600 dark:text-rose-400 transition-colors" title="Hapus">
                             <i data-lucide="trash-2" class="w-4 h-4"></i>
                         </button>
+                        @endif
                     </div>
                 </td>
             </tr>
