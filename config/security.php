@@ -27,4 +27,7 @@ return [
 
     'auth_log_retention_days' => (int) env('AUTH_LOG_RETENTION_DAYS', 90),
     'auth_high_risk_retention_days' => (int) env('AUTH_HIGH_RISK_RETENTION_DAYS', 365),
+
+    // Masa aktif premium default (hari) saat pembayaran sukses.
+    'premium_duration_days' => (int) env('PREMIUM_DURATION_DAYS', 365),
 ];

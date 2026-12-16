@@ -2,9 +2,9 @@
 
 namespace App\Livewire\DashboardDemo\Kelola;
 
+use App\Jobs\OptimizeGaleryImage;
 use App\Livewire\DashboardDemo\Kelola\Concerns\LoadsOwnedInvitation;
 use App\Models\KelolaUndangan\Galery as KelolaUndanganGalery;
-use App\Services\ImageOptimizer;
 use App\Services\YouTubeUrlParser;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -174,9 +174,9 @@ class Galery extends Component
         }
 
         $storedPaths = [];
-        $optimizer = app(ImageOptimizer::class);
+        $optimizeJobs = [];
         try {
-            DB::transaction(function () use ($files, &$storedPaths, $optimizer) {
+            DB::transaction(function () use ($files, &$storedPaths, &$optimizeJobs) {
                 $count = KelolaUndanganGalery::where('data_id', $this->dataId)->lockForUpdate()->count();
                 if ($count + count($files) > 10) {
                     throw new \RuntimeException('Galeri Anda telah mencapai batas maksimal (10 item).');
@@ -184,14 +184,17 @@ class Galery extends Component
 
                 foreach ($files as $file) {
                     $count++;
-                    $imagePath = $optimizer->optimizeAndStore($file, 'galery');
+                    // Simpan file asli dulu; optimasi WebP dijalankan lewat queue job.
+                    $imagePath = $file->store('galery', 'public');
                     $storedPaths[] = $imagePath;
 
-                    KelolaUndanganGalery::create([
+                    $galery = KelolaUndanganGalery::create([
                         'data_id' => $this->dataId,
                         'sort' => $count,
                         'poto' => $imagePath,
                     ]);
+
+                    $optimizeJobs[] = ['id' => $galery->id, 'path' => $imagePath];
                 }
             });
 
@@ -203,6 +206,20 @@ class Galery extends Component
                 Storage::disk('public')->delete($path);
             }
             session()->flash('error', $e instanceof \RuntimeException ? $e->getMessage() : 'Gagal menyimpan foto galeri. Silakan coba lagi.');
+            $this->dispatch('close-modal', name: 'photo-modal');
+            $this->poto = [];
+            $this->resetValidation();
+
+            return;
+        }
+
+        // Dispatch optimasi setelah transaksi sukses agar data & file konsisten.
+        foreach ($optimizeJobs as $job) {
+            try {
+                OptimizeGaleryImage::dispatch($job['id'], $job['path']);
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
 
         $this->dispatch('close-modal', name: 'photo-modal');

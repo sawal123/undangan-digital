@@ -51,6 +51,8 @@ Route::post('/check-name', [SetupController::class, 'checkName'])->name('checkNa
 // Route::get('/{slug}', [TemaController::class, 'index'])->name('tema');
 
 Route::get('/u/{slug}/calendar.ics', [TemaController::class, 'downloadIcs'])->name('download.ics');
+Route::get('/u/{slug}/checkin/{kode}', [TemaController::class, 'guestCheckInPage'])->name('guest.checkin');
+Route::post('/u/{slug}/checkin/{kode}', [TemaController::class, 'guestCheckInConfirm'])->name('guest.checkin.confirm');
 Route::get('/u/{slug}/{tamu?}', [TemaController::class, 'visit'])->name('visit');
 Route::post('u/savedoa', [TemaController::class, 'saveDoa'])->middleware('throttle:10,1')->name('savedoa');
 
@@ -74,6 +76,7 @@ Route::middleware(['auth', 'not.suspended', 'role:User', 'setup.complete'])->pre
     Route::get('/kelola/{id}/musik', \App\Livewire\DashboardDemo\Kelola\Sound::class)->name('undangan.musik');
     Route::get('/kelola/{id}/ucapan', \App\Livewire\DashboardDemo\Kelola\Ucapan::class)->name('undangan.ucapan');
     Route::get('/kelola/{id}/tamu', \App\Livewire\DashboardDemo\Kelola\Tamu::class)->name('undangan.tamu');
+    Route::get('/kelola/{id}/analytics', \App\Livewire\DashboardDemo\Kelola\Analytics::class)->name('undangan.analytics');
     Route::get('/kelola/{id}/streaming', \App\Livewire\DashboardDemo\Kelola\Streaming::class)->name('undangan.streaming');
     Route::get('/kelola/{id}/kado', \App\Livewire\DashboardDemo\Kelola\Kado::class)->name('undangan.kado');
     Route::get('/kelola/{id}/kisah-cinta', \App\Livewire\DashboardDemo\Kelola\Kisah::class)->name('undangan.kisah');
@@ -104,6 +107,7 @@ Route::middleware(['auth', 'not.suspended', 'security.admin.access', 'role:Owner
     Route::get('/undangan', \App\Livewire\AdminDemo\UndanganDemo::class)->name('undangan');
     Route::get('/user', \App\Livewire\AdminDemo\UserDemo::class)->name('user');
     Route::get('/security', \App\Livewire\AdminDemo\SecurityMonitoringDemo::class)->name('security');
+    Route::get('/jobs', \App\Livewire\AdminDemo\JobsMonitoringDemo::class)->name('jobs');
     Route::get('/animation', \App\Livewire\AdminDemo\AnimationDemo::class)->name('animation');
     Route::get('/fonts', \App\Livewire\AdminDemo\FontsDemo::class)->name('fonts');
     Route::get('/music', \App\Livewire\AdminDemo\MusicDemo::class)->name('music');

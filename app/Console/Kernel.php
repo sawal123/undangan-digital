@@ -13,6 +13,9 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule): void
     {
         $schedule->command('security:prune-auth-logs')->daily();
+        $schedule->command('rsvp:send-reminders')->dailyAt('09:00');
+        $schedule->command('storage:cleanup-temp')->dailyAt('02:00');
+        $schedule->command('premium:deactivate-expired')->hourly();
     }
 
     /**

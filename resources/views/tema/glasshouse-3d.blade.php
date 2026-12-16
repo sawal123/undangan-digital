@@ -848,6 +848,12 @@
             <p class="text-[11px] uppercase tracking-[0.22em] text-champagne-600 font-semibold">QR Check-In Tamu</p>
             <img src="{{ $guestQrUrl }}" alt="QR Tamu {{ $guestName }}" class="w-32 h-32 mx-auto rounded-xl bg-white p-2 border border-champagne-400/40" />
             <p class="text-xs font-medium text-emeralddeep-950">{{ $guestName }}</p>
+            @if (!empty($guestCheckInUrl))
+              <a href="{{ $guestCheckInUrl }}" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emeralddeep-800 text-white text-[10px] font-semibold uppercase tracking-wider hover:bg-emeralddeep-900 transition">
+                <i data-lucide="qr-code" class="w-3 h-3"></i>
+                <span>Check-in Mandiri</span>
+              </a>
+            @endif
           </div>
         @endif
       </div>
@@ -1040,6 +1046,18 @@
               <label for="inputName" class="block text-xs font-medium text-emeralddeep-900/80 mb-1">Nama Lengkap</label>
               <input id="inputName" name="nama" type="text" required value="{{ old('nama', !empty($kode) ? $guestName : '') }}" placeholder="Masukkan nama Anda" class="w-full rounded-xl bg-alabaster border border-champagne-400/40 px-3.5 py-2.5 text-sm text-emeralddeep-950 focus:outline-none focus:ring-2 focus:ring-champagne-500/50" />
             </div>
+
+            @if ($allEvents->isNotEmpty())
+              <div>
+                <label for="inputAcara" class="block text-xs font-medium text-emeralddeep-900/80 mb-1">Acara</label>
+                <select id="inputAcara" name="acara_id" class="w-full rounded-xl bg-alabaster border border-champagne-400/40 px-3.5 py-2.5 text-sm text-emeralddeep-950 focus:outline-none focus:ring-2 focus:ring-champagne-500/50">
+                  <option value="">Umum / Semua Acara</option>
+                  @foreach ($allEvents as $ev)
+                    <option value="{{ $ev->id }}">{{ $ev->nama_acara }}</option>
+                  @endforeach
+                </select>
+              </div>
+            @endif
 
             <div>
               <label for="inputStatus" class="block text-xs font-medium text-emeralddeep-900/80 mb-1">Kehadiran</label>

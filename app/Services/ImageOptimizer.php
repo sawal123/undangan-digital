@@ -14,10 +14,35 @@ class ImageOptimizer
      */
     public function optimizeAndStore(UploadedFile $file, string $directory = 'galery', int $maxWidth = 1600, int $quality = 82): string
     {
-        $realPath = $file->getRealPath();
-        $mime = $file->getMimeType();
+        $optimized = $this->optimizePath($file->getRealPath(), (string) $file->getMimeType(), $directory, $maxWidth, $quality);
 
-        // Cek apakah GD support gambar ini
+        return $optimized ?? $file->store($directory, 'public');
+    }
+
+    /**
+     * Optimalkan file yang sudah tersimpan di disk public.
+     * Mengembalikan path baru (webp) atau path asli bila gagal.
+     */
+    public function optimizeStoredPath(string $relativePath, string $directory = 'galery', int $maxWidth = 1600, int $quality = 82): string
+    {
+        $disk = Storage::disk('public');
+        if (! $disk->exists($relativePath)) {
+            return $relativePath;
+        }
+
+        $realPath = $disk->path($relativePath);
+        $mime = @mime_content_type($realPath) ?: '';
+        $optimized = $this->optimizePath($realPath, $mime, $directory, $maxWidth, $quality);
+
+        return $optimized ?? $relativePath;
+    }
+
+    private function optimizePath(string $realPath, string $mime, string $directory, int $maxWidth, int $quality): ?string
+    {
+        if (! $realPath || ! is_file($realPath)) {
+            return null;
+        }
+
         $srcImage = null;
         if (str_contains($mime, 'jpeg') || str_contains($mime, 'jpg')) {
             $srcImage = @imagecreatefromjpeg($realPath);
@@ -27,15 +52,15 @@ class ImageOptimizer
             $srcImage = @imagecreatefromwebp($realPath);
         }
 
-        // Jika GD gagal baca (misal format eksotik), fallback ke store biasa
-        if (!$srcImage) {
-            return $file->store($directory, 'public');
+        // Jika GD gagal baca (misal format eksotik), gagal → pemanggil melakukan fallback
+        if (! $srcImage) {
+            return null;
         }
 
         // Tangani rotasi EXIF jika JPEG diambil dari kamera HP secara vertikal
         if (function_exists('exif_read_data') && (str_contains($mime, 'jpeg') || str_contains($mime, 'jpg'))) {
             $exif = @exif_read_data($realPath);
-            if (!empty($exif['Orientation'])) {
+            if (! empty($exif['Orientation'])) {
                 $srcImage = match ($exif['Orientation']) {
                     3 => imagerotate($srcImage, 180, 0),
                     6 => imagerotate($srcImage, -90, 0),
@@ -69,7 +94,7 @@ class ImageOptimizer
 
         // Pastikan folder tujuan ada
         $dirPath = dirname($storagePath);
-        if (!is_dir($dirPath)) {
+        if (! is_dir($dirPath)) {
             @mkdir($dirPath, 0755, true);
         }
 
@@ -80,7 +105,6 @@ class ImageOptimizer
             return "{$relativeDir}/{$filename}";
         }
 
-        // Fallback jika imagewebp gagal
-        return $file->store($directory, 'public');
+        return null;
     }
 }

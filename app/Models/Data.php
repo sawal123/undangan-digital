@@ -29,10 +29,11 @@ class Data extends Model
 {
     use HasFactory, SoftDeletes;
 
-    protected $fillable = ['user_id', 'theme_id', 'event_type_id', 'title', 'slug', 'uid', 'isActive', 'urutan_mempelai'];
+    protected $fillable = ['user_id', 'theme_id', 'event_type_id', 'title', 'slug', 'uid', 'isActive', 'expired_at', 'urutan_mempelai'];
 
     protected $casts = [
         'isActive' => 'boolean',
+        'expired_at' => 'datetime',
     ];
 
     public function getIsWanitaFirstAttribute(): bool

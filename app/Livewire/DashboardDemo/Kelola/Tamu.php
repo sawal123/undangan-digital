@@ -3,11 +3,13 @@
 namespace App\Livewire\DashboardDemo\Kelola;
 
 use App\Livewire\DashboardDemo\Kelola\Concerns\LoadsOwnedInvitation;
+use App\Models\KelolaUndangan\Acara as AcaraModel;
 use App\Models\KelolaUndangan\FiturUcapan;
 use App\Models\KelolaUndangan\Tamu as TamuModel;
 use App\Models\KelolaUndangan\Ucapan as KelolaUndanganUcapan;
 use App\Models\teksWhatsApp;
 use App\Services\InvitationMessageRenderer;
+use App\Services\SimplePdfWriter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -45,11 +47,14 @@ class Tamu extends Component
     // RSVP (Tab 2) Properties
     public string $rsvpFilter = 'all';
     public string $rsvpSearch = '';
+    public string $rsvpAcaraFilter = 'all';
 
     // Ucapan (Tab 3) Properties
     public ?FiturUcapan $fitUcapan = null;
     public string $ucapanQuery = '';
     public array $balas = [];
+    public int $lastSeenUcapanId = 0;
+    public int $newUcapanCount = 0;
 
     public function updatedQuery(): void
     {
@@ -70,7 +75,34 @@ class Tamu extends Component
     {
         if (in_array($tab, ['daftar', 'rsvp', 'ucapan'], true)) {
             $this->activeTab = $tab;
+            if ($tab === 'ucapan') {
+                $this->markUcapanSeen();
+            }
         }
+    }
+
+    public function pollNewUcapan(): void
+    {
+        if ($this->activeTab === 'ucapan') {
+            $this->markUcapanSeen();
+            return;
+        }
+
+        $this->newUcapanCount = KelolaUndanganUcapan::where('data_id', $this->dataId)
+            ->where('id', '>', $this->lastSeenUcapanId)
+            ->count();
+    }
+
+    public function markUcapanSeen(): void
+    {
+        $this->lastSeenUcapanId = (int) KelolaUndanganUcapan::where('data_id', $this->dataId)->max('id');
+        $this->newUcapanCount = 0;
+    }
+
+    public function setRsvpAcaraFilter(string $filter): void
+    {
+        $this->rsvpAcaraFilter = $filter;
+        $this->resetPage('rsvpPage');
     }
 
     public function mount(string $id): void
@@ -85,6 +117,7 @@ class Tamu extends Component
         }
 
         $this->loadFeatureSettings();
+        $this->lastSeenUcapanId = (int) KelolaUndanganUcapan::where('data_id', $this->dataId)->max('id');
     }
 
     public function loadFeatureSettings(): void
@@ -439,6 +472,205 @@ class Tamu extends Component
         $this->resetPage('rsvpPage');
     }
 
+    private function latestRsvpRows()
+    {
+        $latestPerTamu = KelolaUndanganUcapan::query()
+            ->selectRaw('MAX(id)')
+            ->where('data_id', $this->dataId)
+            ->groupBy('tamu_id');
+
+        return KelolaUndanganUcapan::query()
+            ->where('data_id', $this->dataId)
+            ->whereIn('id', $latestPerTamu)
+            ->with(['tamu', 'acara'])
+            ->get();
+    }
+
+    private function rsvpStatusLabel(?string $status): string
+    {
+        $s = strtolower((string) $status);
+
+        if (in_array($s, ['hadir', 'yes'], true)) {
+            return 'Hadir';
+        }
+        if (in_array($s, ['tidak_hadir', 'tidak_datang', 'tidak hadir', 'tidak', 'no'], true)) {
+            return 'Berhalangan';
+        }
+
+        return 'Ragu-ragu';
+    }
+
+    public function exportRsvpExcel()
+    {
+        $this->authorizeInvitationState();
+        $invitation = $this->ownedInvitationById($this->dataId);
+        $rows = $this->latestRsvpRows();
+        $acaras = AcaraModel::where('data_id', $this->dataId)->orderBy('id')->get();
+        $filename = 'rekap_rsvp_' . ($invitation->slug ?: 'undangan') . '_' . date('Ymd_His') . '.xls';
+
+        return response()->streamDownload(function () use ($rows, $invitation, $acaras) {
+            $statusLabel = fn ($status) => $this->rsvpStatusLabel($status);
+            $acaraName = fn ($id) => optional($acaras->firstWhere('id', $id))->nama_acara ?? 'Umum / Semua Acara';
+
+            echo '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body>';
+            echo '<table border="1" cellpadding="4">';
+            echo '<tr><th colspan="5" style="font-size:14pt;">Rekap RSVP — ' . e($invitation->title ?? $invitation->slug) . '</th></tr>';
+
+            echo '<tr><td colspan="5"></td></tr>';
+            echo '<tr><th>Acara</th><th>Hadir</th><th>Pax</th><th>Berhalangan</th><th>Ragu-ragu</th></tr>';
+            foreach ($acaras as $ac) {
+                $acRows = $rows->where('acara_id', $ac->id);
+                $hadirRows = $acRows->filter(fn ($r) => $statusLabel($r->status) === 'Hadir');
+                echo '<tr>'
+                    . '<td>' . e($ac->nama_acara) . '</td>'
+                    . '<td>' . $hadirRows->count() . '</td>'
+                    . '<td>' . (int) $hadirRows->sum('jumlah_hadir') . '</td>'
+                    . '<td>' . $acRows->filter(fn ($r) => $statusLabel($r->status) === 'Berhalangan')->count() . '</td>'
+                    . '<td>' . $acRows->filter(fn ($r) => $statusLabel($r->status) === 'Ragu-ragu')->count() . '</td>'
+                    . '</tr>';
+            }
+            $umumRows = $rows->whereNull('acara_id');
+            if ($umumRows->isNotEmpty()) {
+                $hadirUmum = $umumRows->filter(fn ($r) => $statusLabel($r->status) === 'Hadir');
+                echo '<tr>'
+                    . '<td>Umum / Semua Acara</td>'
+                    . '<td>' . $hadirUmum->count() . '</td>'
+                    . '<td>' . (int) $hadirUmum->sum('jumlah_hadir') . '</td>'
+                    . '<td>' . $umumRows->filter(fn ($r) => $statusLabel($r->status) === 'Berhalangan')->count() . '</td>'
+                    . '<td>' . $umumRows->filter(fn ($r) => $statusLabel($r->status) === 'Ragu-ragu')->count() . '</td>'
+                    . '</tr>';
+            }
+
+            echo '<tr><td colspan="5"></td></tr>';
+            echo '<tr><th>Nama Tamu</th><th>Acara</th><th>Status</th><th>Jumlah Hadir</th><th>Ucapan</th></tr>';
+            foreach ($rows as $row) {
+                echo '<tr>'
+                    . '<td>' . e($row->tamu->nama ?? 'Tamu') . '</td>'
+                    . '<td>' . e($acaraName($row->acara_id)) . '</td>'
+                    . '<td>' . e($statusLabel($row->status)) . '</td>'
+                    . '<td>' . (int) ($row->jumlah_hadir ?? 1) . '</td>'
+                    . '<td>' . e($row->ucapan ?? '') . '</td>'
+                    . '</tr>';
+            }
+            echo '</table></body></html>';
+        }, $filename, [
+            'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+        ]);
+    }
+
+    public function exportRsvpPdf()
+    {
+        $this->authorizeInvitationState();
+        $invitation = $this->ownedInvitationById($this->dataId);
+        $rows = $this->latestRsvpRows();
+        $acaras = AcaraModel::where('data_id', $this->dataId)->orderBy('id')->get();
+        $filename = 'rekap_rsvp_' . ($invitation->slug ?: 'undangan') . '_' . date('Ymd_His') . '.pdf';
+
+        $pdf = new SimplePdfWriter();
+        $pageHeight = $pdf->height();
+        $marginLeft = 36;
+        $y = 40;
+
+        $cut = function (string $text, int $max): string {
+            $text = trim($text);
+            return mb_strlen($text) > $max ? mb_substr($text, 0, $max - 3) . '...' : $text;
+        };
+
+        $pdf->text($marginLeft, $y, 'Rekap RSVP — ' . ($invitation->title ?? $invitation->slug), 16, true);
+        $y += 20;
+        $pdf->text($marginLeft, $y, 'Dicetak: ' . now()->translatedFormat('d F Y H:i'), 9);
+        $y += 22;
+
+        $pdf->text($marginLeft, $y, 'Rekap per Acara', 12, true);
+        $y += 18;
+        $pdf->text($marginLeft, $y, 'Acara', 9, true);
+        $pdf->text($marginLeft + 300, $y, 'Hadir', 9, true);
+        $pdf->text($marginLeft + 360, $y, 'Pax', 9, true);
+        $pdf->text($marginLeft + 420, $y, 'Berhalangan', 9, true);
+        $pdf->text($marginLeft + 530, $y, 'Ragu-ragu', 9, true);
+        $y += 6;
+        $pdf->line($marginLeft, $y, $pdf->width() - $marginLeft, $y);
+        $y += 14;
+
+        $acaraLines = [];
+        foreach ($acaras as $ac) {
+            $acRows = $rows->where('acara_id', $ac->id);
+            $hadirRows = $acRows->filter(fn ($r) => $this->rsvpStatusLabel($r->status) === 'Hadir');
+            $acaraLines[] = [
+                'nama' => $ac->nama_acara,
+                'hadir' => $hadirRows->count(),
+                'pax' => (int) $hadirRows->sum('jumlah_hadir'),
+                'tidak' => $acRows->filter(fn ($r) => $this->rsvpStatusLabel($r->status) === 'Berhalangan')->count(),
+                'ragu' => $acRows->filter(fn ($r) => $this->rsvpStatusLabel($r->status) === 'Ragu-ragu')->count(),
+            ];
+        }
+        $umumRows = $rows->whereNull('acara_id');
+        if ($umumRows->isNotEmpty()) {
+            $hadirUmum = $umumRows->filter(fn ($r) => $this->rsvpStatusLabel($r->status) === 'Hadir');
+            $acaraLines[] = [
+                'nama' => 'Umum / Semua Acara',
+                'hadir' => $hadirUmum->count(),
+                'pax' => (int) $hadirUmum->sum('jumlah_hadir'),
+                'tidak' => $umumRows->filter(fn ($r) => $this->rsvpStatusLabel($r->status) === 'Berhalangan')->count(),
+                'ragu' => $umumRows->filter(fn ($r) => $this->rsvpStatusLabel($r->status) === 'Ragu-ragu')->count(),
+            ];
+        }
+
+        foreach ($acaraLines as $line) {
+            $pdf->text($marginLeft, $y, $cut($line['nama'], 45), 9);
+            $pdf->text($marginLeft + 300, $y, (string) $line['hadir'], 9);
+            $pdf->text($marginLeft + 360, $y, (string) $line['pax'], 9);
+            $pdf->text($marginLeft + 420, $y, (string) $line['tidak'], 9);
+            $pdf->text($marginLeft + 530, $y, (string) $line['ragu'], 9);
+            $y += 15;
+        }
+
+        $y += 14;
+        if ($y > $pageHeight - 80) {
+            $pdf->addPage();
+            $y = 40;
+        }
+
+        $pdf->text($marginLeft, $y, 'Daftar Tamu', 12, true);
+        $y += 18;
+        $pdf->text($marginLeft, $y, 'Nama', 9, true);
+        $pdf->text($marginLeft + 180, $y, 'Acara', 9, true);
+        $pdf->text($marginLeft + 350, $y, 'Status', 9, true);
+        $pdf->text($marginLeft + 450, $y, 'Hadir', 9, true);
+        $pdf->text($marginLeft + 500, $y, 'Ucapan', 9, true);
+        $y += 6;
+        $pdf->line($marginLeft, $y, $pdf->width() - $marginLeft, $y);
+        $y += 14;
+
+        $acaraName = fn ($id) => optional($acaras->firstWhere('id', $id))->nama_acara ?? 'Umum';
+
+        foreach ($rows as $row) {
+            if ($y > $pageHeight - 40) {
+                $pdf->addPage();
+                $y = 40;
+                $pdf->text($marginLeft, $y, 'Nama', 9, true);
+                $pdf->text($marginLeft + 180, $y, 'Acara', 9, true);
+                $pdf->text($marginLeft + 350, $y, 'Status', 9, true);
+                $pdf->text($marginLeft + 450, $y, 'Hadir', 9, true);
+                $pdf->text($marginLeft + 500, $y, 'Ucapan', 9, true);
+                $y += 20;
+            }
+
+            $pdf->text($marginLeft, $y, $cut($row->tamu->nama ?? 'Tamu', 32), 9);
+            $pdf->text($marginLeft + 180, $y, $cut($acaraName($row->acara_id), 28), 9);
+            $pdf->text($marginLeft + 350, $y, $this->rsvpStatusLabel($row->status), 9);
+            $pdf->text($marginLeft + 450, $y, (string) (int) ($row->jumlah_hadir ?? 1), 9);
+            $pdf->text($marginLeft + 500, $y, $cut($row->ucapan ?? '', 48), 9);
+            $y += 14;
+        }
+
+        return response($pdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+        ]);
+    }
+
     // ==========================================
     // UCAPAN (TAB 3) ACTIONS
     // ==========================================
@@ -485,6 +717,33 @@ class Tamu extends Component
         session()->flash('message', 'Ucapan & Doa dari ' . $namaTamu . ' berhasil dihapus.');
     }
 
+    public function approveUcapan(int $id): void
+    {
+        $this->authorizeInvitationState();
+        $ucapan = KelolaUndanganUcapan::where('data_id', $this->dataId)->findOrFail($id);
+        $ucapan->is_approved = true;
+        $ucapan->save();
+        session()->flash('message', 'Ucapan berhasil ditampilkan di undangan.');
+    }
+
+    public function hideUcapan(int $id): void
+    {
+        $this->authorizeInvitationState();
+        $ucapan = KelolaUndanganUcapan::where('data_id', $this->dataId)->findOrFail($id);
+        $ucapan->is_approved = false;
+        $ucapan->save();
+        session()->flash('message', 'Ucapan berhasil disembunyikan dari undangan.');
+    }
+
+    public function togglePinUcapan(int $id): void
+    {
+        $this->authorizeInvitationState();
+        $ucapan = KelolaUndanganUcapan::where('data_id', $this->dataId)->findOrFail($id);
+        $ucapan->is_pinned = ! $ucapan->is_pinned;
+        $ucapan->save();
+        session()->flash('message', $ucapan->is_pinned ? 'Ucapan berhasil disematkan.' : 'Sematan ucapan dilepas.');
+    }
+
     public function render()
     {
         $this->authorizeInvitationState();
@@ -510,29 +769,66 @@ class Tamu extends Component
             'Ragu' => ['Akan Hadir', 'akan hadir', 'ragu', 'maybe'],
         ];
 
+        $acaras = AcaraModel::where('data_id', $this->dataId)->orderBy('id')->get();
+
         // Hitung rekap berdasarkan ucapan terakhir per tamu agar tamu dengan
         // lebih dari satu ucapan tidak menggandakan angka.
-        $latestPerTamu = fn () => KelolaUndanganUcapan::query()
-            ->selectRaw('MAX(id)')
-            ->where('data_id', $this->dataId)
-            ->groupBy('tamu_id');
+        $rsvpLatestRows = $this->latestRsvpRows();
 
-        $rsvpLatest = fn () => KelolaUndanganUcapan::query()
-            ->where('data_id', $this->dataId)
-            ->whereIn('id', $latestPerTamu());
+        $isHadir = fn ($row) => in_array(strtolower((string) $row->status), array_map('strtolower', $statusMap['Hadir']), true);
+        $isTidak = fn ($row) => in_array(strtolower((string) $row->status), array_map('strtolower', $statusMap['Tidak Hadir']), true);
+        $isRagu = fn ($row) => in_array(strtolower((string) $row->status), array_map('strtolower', $statusMap['Ragu']), true);
 
         $totalTamu = TamuModel::where('data_id', $this->dataId)->count();
-        $totalHadir = $rsvpLatest()->whereIn('status', $statusMap['Hadir'])->count();
-        $totalPaxHadir = (int) $rsvpLatest()->whereIn('status', $statusMap['Hadir'])->sum('jumlah_hadir');
-        $totalTidakHadir = $rsvpLatest()->whereIn('status', $statusMap['Tidak Hadir'])->count();
-        $totalAkanHadir = $rsvpLatest()->whereIn('status', $statusMap['Ragu'])->count();
-        $totalRespon = $rsvpLatest()->count();
+        $totalHadir = $rsvpLatestRows->filter($isHadir)->count();
+        $totalPaxHadir = (int) $rsvpLatestRows->filter($isHadir)->sum('jumlah_hadir');
+        $totalTidakHadir = $rsvpLatestRows->filter($isTidak)->count();
+        $totalAkanHadir = $rsvpLatestRows->filter($isRagu)->count();
+        $totalRespon = $rsvpLatestRows->count();
         $totalBelumRespon = max(0, $totalTamu - $totalRespon);
 
-        $rsvpList = KelolaUndanganUcapan::with('tamu')
+        // Rekap terpisah per acara
+        $rsvpPerAcara = $acaras->map(function ($acara) use ($rsvpLatestRows, $isHadir, $isTidak, $isRagu) {
+            $rows = $rsvpLatestRows->where('acara_id', $acara->id);
+            $hadirRows = $rows->filter($isHadir);
+
+            return [
+                'id' => (int) $acara->id,
+                'nama' => $acara->nama_acara,
+                'hadir' => $hadirRows->count(),
+                'pax' => (int) $hadirRows->sum('jumlah_hadir'),
+                'tidak' => $rows->filter($isTidak)->count(),
+                'ragu' => $rows->filter($isRagu)->count(),
+            ];
+        })->values();
+
+        $rsvpUmum = null;
+        $umumRows = $rsvpLatestRows->whereNull('acara_id');
+        if ($umumRows->isNotEmpty()) {
+            $hadirUmum = $umumRows->filter($isHadir);
+            $rsvpUmum = [
+                'id' => 'umum',
+                'nama' => 'Umum / Semua Acara',
+                'hadir' => $hadirUmum->count(),
+                'pax' => (int) $hadirUmum->sum('jumlah_hadir'),
+                'tidak' => $umumRows->filter($isTidak)->count(),
+                'ragu' => $umumRows->filter($isRagu)->count(),
+            ];
+        }
+
+        $rsvpList = KelolaUndanganUcapan::with(['tamu', 'acara'])
             ->where('data_id', $this->dataId)
             ->when($this->rsvpFilter !== 'all', function ($q) use ($statusMap) {
                 $q->whereIn('status', $statusMap[$this->rsvpFilter] ?? [$this->rsvpFilter]);
+            })
+            ->when($this->rsvpAcaraFilter !== 'all', function ($q) {
+                if ($this->rsvpAcaraFilter === 'umum') {
+                    $q->whereNull('acara_id');
+                } elseif ($this->rsvpAcaraFilter === 'none') {
+                    // tanpa filter
+                } else {
+                    $q->where('acara_id', (int) $this->rsvpAcaraFilter);
+                }
             })
             ->when(!empty(trim($this->rsvpSearch)), function ($q) {
                 $term = '%' . trim($this->rsvpSearch) . '%';
@@ -546,7 +842,7 @@ class Tamu extends Component
             ->paginate(10, ['*'], 'rsvpPage');
 
         // 3. Data Doa & Ucapan (Tab 3)
-        $ucapanList = KelolaUndanganUcapan::with('tamu')
+        $ucapanList = KelolaUndanganUcapan::with(['tamu', 'acara'])
             ->where('data_id', $this->dataId)
             ->when(!empty(trim($this->ucapanQuery)), function ($query) {
                 $searchTerm = '%' . trim($this->ucapanQuery) . '%';
@@ -557,6 +853,7 @@ class Tamu extends Component
                         ->orWhereHas('tamu', fn ($q) => $q->where('nama', 'LIKE', $searchTerm));
                 });
             })
+            ->orderByDesc('is_pinned')
             ->latest('id')
             ->paginate(8, ['*'], 'ucapanPage');
 
@@ -564,6 +861,9 @@ class Tamu extends Component
             'tamu' => $tamuList,
             'rsvpList' => $rsvpList,
             'ucapanList' => $ucapanList,
+            'acaras' => $acaras,
+            'rsvpPerAcara' => $rsvpPerAcara,
+            'rsvpUmum' => $rsvpUmum,
             'totalTamu' => $totalTamu,
             'totalHadir' => $totalHadir,
             'totalPaxHadir' => $totalPaxHadir,

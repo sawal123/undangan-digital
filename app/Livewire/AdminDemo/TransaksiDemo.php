@@ -228,6 +228,11 @@ class TransaksiDemo extends Component
                 ->exists();
 
             $data->isActive = $hasSuccess ? 1 : 0;
+
+            if ($hasSuccess && (! $data->expired_at || $data->expired_at->isPast())) {
+                $data->expired_at = now()->addDays((int) config('security.premium_duration_days', 365));
+            }
+
             $data->save();
         }
     }

@@ -30,6 +30,7 @@ class Index extends Component
             ['nama' => 'Acara', 'icon' => 'calendar', 'url' => 'acara', 'desc' => 'Kelola jadwal & lokasi'],
             ['nama' => 'Rundown', 'icon' => 'clock', 'url' => 'rundown', 'desc' => 'Susunan jadwal hari-H'],
             ['nama' => 'Tamu & RSVP', 'icon' => 'users', 'url' => 'tamu', 'desc' => 'Daftar tamu, RSVP & ucapan'],
+            ['nama' => 'Analytics', 'icon' => 'bar-chart-3', 'url' => 'analytics', 'desc' => 'Statistik kunjungan & RSVP'],
             ['nama' => 'Galeri', 'icon' => 'image', 'url' => 'galeri', 'desc' => 'Foto & video momen'],
             ['nama' => 'Musik', 'icon' => 'music', 'url' => 'musik', 'desc' => 'Pilih latar musik'],
             ['nama' => 'Kado', 'icon' => 'gift', 'url' => 'kado', 'desc' => 'Kirim kado & hadiah'],

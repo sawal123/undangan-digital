@@ -1,4 +1,4 @@
-<div class="space-y-6" x-data="{ deleteId: null, deleteMethod: 'delete' }"
+<div class="space-y-6" x-data="{ deleteId: null, deleteMethod: 'delete' }" wire:poll.15s="pollNewUcapan"
     @set-delete.window="deleteId = $event.detail.id; deleteMethod = $event.detail.method || 'delete'">
 
     <!-- Header Section -->
@@ -35,6 +35,20 @@
             @endif
         </div>
     </div>
+
+    <!-- Real-time New Ucapan Notification -->
+    @if ($newUcapanCount > 0)
+        <div class="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-indigo-800 dark:text-indigo-300 text-sm font-medium">
+            <span class="flex items-center gap-2">
+                <i data-lucide="bell-ring" class="w-4 h-4"></i>
+                {{ $newUcapanCount }} ucapan baru masuk
+            </span>
+            <button type="button" wire:click="setTab('ucapan')"
+                class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
+                Lihat
+            </button>
+        </div>
+    @endif
 
     <!-- Alert Notifications -->
     @if (session()->has('message'))
@@ -314,6 +328,61 @@
                 </div>
             </div>
 
+            <!-- Export & Rekap per Acara -->
+            @php
+                $perAcaraList = collect($rsvpPerAcara ?? [])->values();
+                if (!empty($rsvpUmum)) { $perAcaraList->push($rsvpUmum); }
+            @endphp
+            @if ($perAcaraList->isNotEmpty())
+                <div class="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                        <div>
+                            <h4 class="text-sm font-black text-slate-800 dark:text-white">Rekap RSVP per Acara</h4>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Konfirmasi kehadiran dipisahkan berdasarkan acara/sesi.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" wire:click="exportRsvpExcel" wire:loading.attr="disabled"
+                                class="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 text-xs font-bold rounded-xl transition">
+                                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Export Excel
+                            </button>
+                            <button type="button" wire:click="exportRsvpPdf" wire:loading.attr="disabled"
+                                class="inline-flex items-center gap-1.5 px-3 py-2 bg-rose-50 hover:bg-rose-100 dark:bg-rose-900/20 text-rose-700 dark:text-rose-400 text-xs font-bold rounded-xl transition">
+                                <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Export PDF
+                            </button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                        @foreach ($perAcaraList as $acaraRecap)
+                            <button type="button" wire:click="setRsvpAcaraFilter('{{ $acaraRecap['id'] }}')"
+                                class="text-left p-4 rounded-2xl border transition-all {{ (string) $rsvpAcaraFilter === (string) $acaraRecap['id'] ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/20' : 'border-slate-200 dark:border-slate-800 hover:border-indigo-300' }}">
+                                <p class="text-sm font-bold text-slate-800 dark:text-white">{{ $acaraRecap['nama'] }}</p>
+                                <div class="flex flex-wrap gap-2 mt-2 text-[11px] font-semibold">
+                                    <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">Hadir {{ $acaraRecap['hadir'] }} ({{ $acaraRecap['pax'] }} pax)</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">Ragu {{ $acaraRecap['ragu'] }}</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400">Berhalangan {{ $acaraRecap['tidak'] }}</span>
+                                </div>
+                            </button>
+                        @endforeach
+                    </div>
+                    @if ($rsvpAcaraFilter !== 'all')
+                        <button type="button" wire:click="setRsvpAcaraFilter('all')" class="mt-3 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
+                            Tampilkan semua acara
+                        </button>
+                    @endif
+                </div>
+            @else
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" wire:click="exportRsvpExcel" wire:loading.attr="disabled"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 text-xs font-bold rounded-xl transition">
+                        <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Export Excel
+                    </button>
+                    <button type="button" wire:click="exportRsvpPdf" wire:loading.attr="disabled"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 bg-rose-50 hover:bg-rose-100 dark:bg-rose-900/20 text-rose-700 dark:text-rose-400 text-xs font-bold rounded-xl transition">
+                        <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Export PDF
+                    </button>
+                </div>
+            @endif
+
             <!-- Toolbar Filter RSVP -->
             <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
                 <!-- Status Pills -->
@@ -350,6 +419,7 @@
                         <thead>
                             <tr class="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800">
                                 <th class="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Tamu Undangan</th>
+                                <th class="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Acara</th>
                                 <th class="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Status Kehadiran</th>
                                 <th class="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Pesan Konfirmasi</th>
                                 <th class="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-right">Waktu</th>
@@ -361,6 +431,15 @@
                                     <td class="px-6 py-4">
                                         <p class="text-sm font-bold text-slate-800 dark:text-white">{{ $item->tamu->nama ?? 'Tamu Anonim' }}</p>
                                         <p class="text-[11px] font-mono text-slate-400 mt-0.5">ID: #{{ $item->tamu->kode ?? '-' }}</p>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        @if ($item->acara)
+                                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+                                                {{ $item->acara->nama_acara }}
+                                            </span>
+                                        @else
+                                            <span class="text-xs text-slate-400">Umum</span>
+                                        @endif
                                     </td>
                                     <td class="px-6 py-4">
                                         @php
@@ -406,7 +485,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="4" class="px-6 py-12 text-center">
+                                    <td colspan="5" class="px-6 py-12 text-center">
                                         <div class="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 mx-auto mb-3">
                                             <i data-lucide="calendar-x" class="w-6 h-6"></i>
                                         </div>
@@ -481,7 +560,7 @@
             <!-- List of Ucapan Cards -->
             <div class="grid grid-cols-1 gap-4">
                 @forelse($ucapanList as $item)
-                    <div class="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm hover:border-indigo-500/30 transition-all">
+                    <div class="bg-white dark:bg-slate-900 p-6 rounded-3xl border {{ $item->is_approved ? 'border-slate-200 dark:border-slate-800' : 'border-rose-300 dark:border-rose-800/60' }} shadow-sm hover:border-indigo-500/30 transition-all">
                         <div class="flex flex-col md:flex-row gap-5">
                             <!-- Guest Info -->
                             <div class="flex-shrink-0 flex md:flex-col items-center md:items-start gap-3 md:w-48">
@@ -492,9 +571,24 @@
                                     <h5 class="text-sm font-bold text-slate-800 dark:text-white truncate">
                                         {{ $item->tamu->nama ?? 'Tamu Anonim' }}
                                     </h5>
-                                    <span class="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase {{ $item->status === 'Hadir' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : ($item->status === 'Tidak Hadir' ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-500') }}">
-                                        {{ $item->status ?? 'Ucapan' }}
-                                    </span>
+                                    <div class="flex flex-wrap items-center gap-1 mt-1">
+                                        <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase {{ $item->status === 'Hadir' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : ($item->status === 'Tidak Hadir' ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-500') }}">
+                                            {{ $item->status ?? 'Ucapan' }}
+                                        </span>
+                                        @if ($item->is_pinned)
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 text-[10px] font-bold">
+                                                <i data-lucide="pin" class="w-3 h-3"></i> Disematkan
+                                            </span>
+                                        @endif
+                                        @if (! $item->is_approved)
+                                            <span class="inline-block px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400 text-[10px] font-bold">
+                                                Disembunyikan
+                                            </span>
+                                        @endif
+                                    </div>
+                                    @if ($item->acara)
+                                        <p class="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold mt-1">{{ $item->acara->nama_acara }}</p>
+                                    @endif
                                     <p class="text-[10px] text-slate-400 mt-1">{{ $item->created_at->diffForHumans() }}</p>
                                 </div>
                             </div>
@@ -529,6 +623,27 @@
                                         <i data-lucide="send" class="w-3.5 h-3.5"></i>
                                         <span>{{ $item->balas ? 'Simpan' : 'Balas' }}</span>
                                     </button>
+
+                                    <!-- Moderation Buttons -->
+                                    <button type="button" wire:click="togglePinUcapan({{ $item->id }})"
+                                        class="px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 {{ $item->is_pinned ? 'bg-amber-500 text-white hover:bg-amber-600' : 'bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 hover:bg-amber-100' }}"
+                                        title="{{ $item->is_pinned ? 'Lepas sematan' : 'Sematkan ucapan' }}">
+                                        <i data-lucide="pin" class="w-3.5 h-3.5"></i>
+                                    </button>
+
+                                    @if ($item->is_approved)
+                                        <button type="button" wire:click="hideUcapan({{ $item->id }})"
+                                            class="px-3 py-2 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1"
+                                            title="Sembunyikan dari undangan">
+                                            <i data-lucide="eye-off" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                    @else
+                                        <button type="button" wire:click="approveUcapan({{ $item->id }})"
+                                            class="px-3 py-2 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1"
+                                            title="Tampilkan di undangan">
+                                            <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                    @endif
 
                                     <!-- Delete Wish Button -->
                                     <button type="button"

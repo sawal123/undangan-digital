@@ -145,7 +145,14 @@ class MidtransController extends Controller
         $transaction->payment_status = 'SUCCESS';
 
         if ($transaction->data) {
-            $transaction->data->forceFill(['isActive' => true])->save();
+            $data = $transaction->data;
+            $updates = ['isActive' => true];
+
+            if (! $data->expired_at || $data->expired_at->isPast()) {
+                $updates['expired_at'] = now()->addDays((int) config('security.premium_duration_days', 365));
+            }
+
+            $data->forceFill($updates)->save();
         } else {
             Log::warning('Transaksi sukses tanpa relasi undangan', [
                 'invoice' => $transaction->invoice,

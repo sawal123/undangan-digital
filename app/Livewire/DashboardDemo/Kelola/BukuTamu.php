@@ -99,6 +99,12 @@ class BukuTamu extends Component
             return;
         }
 
+        // QR check-in mandiri berisi URL /u/{slug}/checkin/{kode} — ambil kodenya
+        if (str_contains($targetCode, '/checkin/')) {
+            $path = parse_url($targetCode, PHP_URL_PATH) ?: $targetCode;
+            $targetCode = trim(basename(rtrim($path, '/')), " \t\n\r\0\x0B/");
+        }
+
         // Cari tamu berdasarkan kode, nomor WhatsApp, atau ID
         $tamu = Tamu::where('data_id', $this->dataId)
             ->where(function ($q) use ($targetCode) {
